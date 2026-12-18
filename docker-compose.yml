@@ -1,0 +1,32 @@
+# docker compose up -d --build   (settings in .env, next to this file: copy .env.example)
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: franchisees
+      POSTGRES_USER: franchisees
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U franchisees -d franchisees"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    # Not published: only the app container can reach Postgres.
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://franchisees:${POSTGRES_PASSWORD}@db:5432/franchisees
+    ports:
+      - "${APP_PORT:-8080}:8080"
+
+volumes:
+  pgdata:

@@ -2,8 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { Store } from '../../shared/types';
-import { Button, Card, CardContent, CardHeader, CardTitle, ErrorNote, Input, Label, Skeleton, Table, Td, Th } from '@/components/ui';
+import { Button, Card, CardContent, ErrorNote, Input, Label, Skeleton, Table, Td, Th } from '@/components/ui';
 import { api } from '@/lib/api';
+import { Modal } from '@/components/Modal';
 
 type Editing = { mode: 'new' } | { mode: 'edit'; store: Store } | null;
 
@@ -108,9 +109,7 @@ function StoreForm({ editing, onDone }: { editing: NonNullable<Editing>; onDone:
   };
 
   return (
-    <Card>
-      <CardHeader><CardTitle>{existing ? `Edit ${existing.code}` : 'New store'}</CardTitle></CardHeader>
-      <CardContent>
+    <Modal title={existing ? `Edit ${existing.code}` : 'New store'} onClose={onDone} className="max-w-xl">
         <form onSubmit={submit} className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
@@ -133,12 +132,11 @@ function StoreForm({ editing, onDone }: { editing: NonNullable<Editing>; onDone:
             </label>
           )}
           <ErrorNote error={save.error} />
-          <div className="flex gap-2">
-            <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button>
+          <div className="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-white/10">
             <Button type="button" variant="outline" onClick={onDone}>Cancel</Button>
+            <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : existing ? 'Save' : 'Add store'}</Button>
           </div>
         </form>
-      </CardContent>
-    </Card>
+    </Modal>
   );
 }

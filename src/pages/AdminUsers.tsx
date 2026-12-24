@@ -2,9 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AdminUser, Role, Store } from '../../shared/types';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, ErrorNote, Input, Label, Select, Table, Td, Th, Skeleton } from '@/components/ui';
+import { Badge, Button, Card, CardContent, ErrorNote, Input, Label, Select, Table, Td, Th, Skeleton } from '@/components/ui';
 import { ExportExcelButton } from '@/components/ExportExcel';
 import { api } from '@/lib/api';
+import { Modal } from '@/components/Modal';
 import { cn, todayStr } from '@/lib/utils';
 
 type Editing = { mode: 'new' } | { mode: 'edit'; user: AdminUser } | null;
@@ -148,9 +149,7 @@ function UserForm({ editing, stores, isSelf, onDone }: { editing: NonNullable<Ed
   };
 
   return (
-    <Card>
-      <CardHeader><CardTitle>{existing ? `Edit ${existing.name}` : 'New user'}</CardTitle></CardHeader>
-      <CardContent>
+    <Modal title={existing ? `Edit ${existing.name}` : 'New user'} onClose={onDone}>
         <form onSubmit={submit} className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
@@ -181,13 +180,12 @@ function UserForm({ editing, stores, isSelf, onDone }: { editing: NonNullable<Ed
             </label>
           )}
           <ErrorNote error={save.error} />
-          <div className="flex gap-2">
-            <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button>
+          <div className="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-white/10">
             <Button type="button" variant="outline" onClick={onDone}>Cancel</Button>
+            <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : existing ? 'Save' : 'Add user'}</Button>
           </div>
         </form>
-      </CardContent>
-    </Card>
+    </Modal>
   );
 }
 
@@ -231,7 +229,7 @@ function StorePicker({ stores, value, onChange }: { stores: Store[]; value: stri
           aria-haspopup="listbox"
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
-          onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}
+          onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.preventDefault(); setOpen(false); } }}
           className="flex min-h-10 w-full flex-wrap items-center gap-1.5 rounded-md border border-slate-300 bg-card px-2.5 py-1.5 pr-9 text-left text-sm focus:outline-none focus:ring-2 focus:ring-ink/30 dark:border-white/15"
         >
           {value.length === 0 && <span className="px-1 text-slate-400">Select stores…</span>}
@@ -253,7 +251,7 @@ function StorePicker({ stores, value, onChange }: { stores: Store[]; value: stri
         </button>
 
         {open && (
-          <div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-md border border-slate-200 bg-card shadow-lg dark:border-white/10">
+          <div className="mt-1 rounded-md border border-slate-200 bg-card shadow-lg dark:border-white/10">
             <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-2 dark:border-white/10">
               <div className="relative min-w-48 flex-1">
                 <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden />

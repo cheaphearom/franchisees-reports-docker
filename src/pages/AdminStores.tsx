@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, X } from 'lucide-react';
+import { Search, Store as StoreIcon, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { Store } from '../../shared/types';
 import { Button, Card, CardContent, ErrorNote, Input, Label, Skeleton, Table, Td, Th } from '@/components/ui';
@@ -109,7 +109,13 @@ function StoreForm({ editing, onDone }: { editing: NonNullable<Editing>; onDone:
   };
 
   return (
-    <Modal title={existing ? `Edit ${existing.code}` : 'New store'} onClose={onDone} className="max-w-xl">
+    <Modal
+      title={existing ? `Edit ${existing.code}` : 'New store'}
+      description={existing ? existing.name : 'Add a store to the reports and the franchisee lists.'}
+      icon={StoreIcon}
+      onClose={onDone}
+      className="max-w-xl"
+    >
         <form onSubmit={submit} className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1.5">

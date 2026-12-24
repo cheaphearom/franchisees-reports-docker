@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, Search, X } from 'lucide-react';
+import { ChevronDown, Search, UserPen, UserPlus, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AdminUser, Role, Store } from '../../shared/types';
 import { Badge, Button, Card, CardContent, ErrorNote, Input, Label, Select, Table, Td, Th, Skeleton } from '@/components/ui';
@@ -149,7 +149,12 @@ function UserForm({ editing, stores, isSelf, onDone }: { editing: NonNullable<Ed
   };
 
   return (
-    <Modal title={existing ? `Edit ${existing.name}` : 'New user'} onClose={onDone}>
+    <Modal
+      title={existing ? `Edit ${existing.name}` : 'New user'}
+      description={existing ? existing.email : 'Create a login for head office or a franchisee.'}
+      icon={existing ? UserPen : UserPlus}
+      onClose={onDone}
+    >
         <form onSubmit={submit} className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1.5">

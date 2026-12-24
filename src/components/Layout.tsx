@@ -52,7 +52,7 @@ export function Layout({ user }: { user: SessionUser }) {
   const link = ({ isActive }: { isActive: boolean }) =>
     cn(
       // Runs to the sidebar's right edge (-mr-3 undoes the sidebar padding) so the active bar sits on the edge.
-      'relative -mr-3 flex items-center gap-3 rounded-l-lg py-2.5 pl-3 pr-7 text-sm transition-all duration-200 [&>svg]:transition-transform',
+      'relative -mr-3 flex items-center gap-3 whitespace-nowrap rounded-l-lg py-2.5 pl-3 pr-7 text-sm transition-all duration-200 [&>svg]:transition-transform',
       isActive
         // Active: a rounded white outline, light that fades in towards the edge, a gold bar on the edge, gold icon.
         ? 'rounded-lg ring-2 ring-inset ring-white/85 shadow-[0_0_14px_rgba(255,255,255,.15)] bg-gradient-to-r from-white/0 via-white/[.07] to-white/[.24] font-semibold text-white [&>svg]:text-[#F3C24A] after:absolute after:inset-y-1 after:right-0 after:w-1 after:rounded-l-full after:bg-[#E2A700] after:shadow-[0_0_12px_rgba(226,167,0,.7)]'
@@ -60,7 +60,7 @@ export function Layout({ user }: { user: SessionUser }) {
     );
 
   return (
-    <div className={cn('min-h-screen transition-[padding] duration-200', hidden ? 'lg:pl-16' : 'lg:pl-52')}>
+    <div className={cn('min-h-screen transition-[padding] duration-200', hidden ? 'lg:pl-16' : 'lg:pl-60')}>
       {/* Phone top bar */}
       <header className="sticky top-0 z-30 flex items-center justify-between bg-[#14245a] px-4 py-2.5 lg:hidden dark:bg-[#0e1a42]">
         <Brand size="sm" />
@@ -85,7 +85,7 @@ export function Layout({ user }: { user: SessionUser }) {
 
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-52 flex-col overflow-y-auto bg-gradient-to-b from-[#14245a] to-[#0a1230] px-3 py-5 dark:from-[#0e1a42] dark:to-[#060b1c] dark:shadow-[1px_0_0_rgba(255,255,255,.06)] transition-transform duration-200',
+          'fixed inset-y-0 left-0 z-50 flex w-60 flex-col overflow-y-auto bg-gradient-to-b from-[#14245a] to-[#0a1230] px-3 py-5 dark:from-[#0e1a42] dark:to-[#060b1c] dark:shadow-[1px_0_0_rgba(255,255,255,.06)] transition-transform duration-200',
           open ? 'translate-x-0' : '-translate-x-full',
           hidden ? 'lg:-translate-x-full' : 'lg:translate-x-0',
         )}

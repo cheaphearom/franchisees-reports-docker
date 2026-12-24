@@ -20,5 +20,7 @@ export interface AdminUser extends SessionUser {
 export interface Store {
   code: string;
   name: string;
+  /** Where the store is, e.g. "Chamkarmon, Phnom Penh"; null when not set */
+  location: string | null;
   isActive: boolean;
 }

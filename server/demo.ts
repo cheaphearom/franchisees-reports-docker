@@ -16,9 +16,9 @@ const delay = () => new Promise((r) => setTimeout(r, Number(process.env.DEMO_DEL
 const db = drizzle(new PGlite(), { schema });
 await migrate(db, { migrationsFolder: './drizzle' });
 await db.insert(schema.stores).values([
-  { code: 'F001', name: 'Riverside' },
-  { code: 'F002', name: 'Toul Kork' },
-  { code: 'F003', name: 'Siem Reap' },
+  { code: 'F001', name: 'Riverside', location: 'Daun Penh, Phnom Penh' },
+  { code: 'F002', name: 'Toul Kork', location: 'Toul Kork, Phnom Penh' },
+  { code: 'F003', name: 'Siem Reap', location: 'Siem Reap' },
 ]);
 const [, franchisee] = await db.insert(schema.users).values([
   { email: 'admin@demo.local', name: 'Head Office', role: 'admin', passwordHash: await hashPassword('demo-admin-1') },

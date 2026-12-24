@@ -39,9 +39,9 @@ describe('Users workbook', () => {
     { id: 'u3', email: 'sok@x.test', name: 'Sok', role: 'franchisee' as const, isActive: false, createdAt: '2026-11-06T03:00:00Z', storeCodes: ['F001'] },
   ];
   const stores = [
-    { code: 'F001', name: 'Riverside', isActive: true },
-    { code: 'F002', name: 'Toul Kork', isActive: true },
-    { code: 'F003', name: 'Siem Reap', isActive: false },
+    { code: 'F001', name: 'Riverside', location: null, isActive: true },
+    { code: 'F002', name: 'Toul Kork', location: null, isActive: true },
+    { code: 'F003', name: 'Siem Reap', location: null, isActive: false },
   ];
   const sheets = usersWorkbook({ users, stores, createdAt: new Date('2026-12-10T05:00:00Z') });
   const [u, access] = sheets;

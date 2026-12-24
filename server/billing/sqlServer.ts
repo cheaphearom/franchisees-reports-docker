@@ -124,17 +124,22 @@ export class SqlServerBilling implements BillingSource {
     const x = { from: q.from, to: q.to, stores: q.stores ?? [] };
     const names = await this.tenderNames();
 
-    // 1. Each receipt's sales type and type. A receipt listed more than once keeps its latest row, so a payment is never counted twice.
-    const receipts = new Map<string, { salesType: unknown; txnType: unknown; d: string }>();
+    // 1. Each receipt's sales type, type, discount and amount paid. A receipt listed more than once keeps its latest
+    //    row, so a payment is never counted twice.
+    const receipts = new Map<string, { salesType: unknown; txnType: unknown; d: string; discount: number; paid: number; given: boolean }>();
     await this.run(registerRowsSql(this.schema, this.columns, x), (r) => {
       const key = `${s(r.store)}|${s(r.receipt)}`;
       const d = s(r.d);
       const had = receipts.get(key);
-      if (!had || d > had.d) receipts.set(key, { salesType: r.salesType, txnType: r.txnType, d });
+      if (!had || d > had.d) {
+        receipts.set(key, { salesType: r.salesType, txnType: r.txnType, d, discount: Math.abs(Number(r.discount) || 0), paid: Math.abs(Number(r.paid) || 0), given: false });
+      }
     });
 
     // 2. Payments, added up by tender type and the receipt's sales type and type as they are read.
-    const totals = new Map<string, { tenderType: string; salesType: unknown; txnType: unknown; payments: number; amount: number }>();
+    //    Discount: the receipt's discount x this payment / what was paid on the receipt. If the amount paid is not
+    //    known (0), the whole discount goes to the receipt's first payment.
+    const totals = new Map<string, { tenderType: string; salesType: unknown; txnType: unknown; payments: number; amount: number; discount: number }>();
     await this.run(paymentRowsSql(this.schema, this.columns, x), (p) => {
       const tenderType = tenderName(p.tenderType, p.tenderCode, names);
       const reg = receipts.get(`${s(p.store)}|${s(p.receipt)}`);
@@ -142,12 +147,20 @@ export class SqlServerBilling implements BillingSource {
       const txnType = reg?.txnType ?? null;
       const group = JSON.stringify([tenderType, salesType, txnType]);
       let t = totals.get(group);
-      if (!t) totals.set(group, (t = { tenderType, salesType, txnType, payments: 0, amount: 0 }));
+      if (!t) totals.set(group, (t = { tenderType, salesType, txnType, payments: 0, amount: 0, discount: 0 }));
+      const amount = Number(p.amount ?? 0) || 0;
       t.payments += 1;
-      t.amount += Number(p.amount ?? 0) || 0;
+      t.amount += amount;
+      if (reg && reg.discount > 0) {
+        if (reg.paid >= 0.005) t.discount += (reg.discount * amount) / reg.paid;
+        else if (!reg.given) {
+          t.discount += reg.discount;
+          reg.given = true;
+        }
+      }
     });
 
-    const rows = [...totals.values()].map((t) => toTenderTotal({ ...t, amount: Math.round(t.amount * 10_000) / 10_000 }));
+    const rows = [...totals.values()].map((t) => toTenderTotal({ ...t, amount: Math.round(t.amount * 10_000) / 10_000, discount: Math.round(t.discount * 10_000) / 10_000 }));
     const cmp = (a: string | null, b: string | null) => (a ?? '').localeCompare(b ?? '');
     return rows.sort((a, b) => cmp(a.tenderType, b.tenderType) || cmp(a.salesType, b.salesType) || cmp(a.txnType, b.txnType));
   }

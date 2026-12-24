@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Building2, Receipt, User, Wallet } from 'lucide-react';
+import { BadgePercent, Receipt, Wallet } from 'lucide-react';
 import { tenderSummary } from '../../../shared/billing';
 import { billingFileName, tenderWorkbook } from '../../../shared/billingWorkbook';
 import { ExportExcelButton, useExcelExport } from '@/components/ExportExcel';
@@ -33,19 +33,14 @@ export function BillingSkeleton() {
   );
 }
 
-/** Sheet 1: sales by tender type, grouped by who collects the money (Company / Individual). */
+/** Sheet 1: sales by tender type, with the discount on each, and the grand total. */
 export function TenderTypesPage() {
   const { f, q, problem, storeLabel } = useTenderTotals();
   const excel = useExcelExport();
   const s = q.data ? tenderSummary(q.data.data) : null;
-  const total = (c: string) => s?.groups.find((g) => g.collection === c)?.total;
 
   const rows: VatRow[] = s
-    ? s.groups.flatMap((g): VatRow[] => [
-        { kind: 'group', label: g.collection === 'Not set' ? 'Not set: add these to the Company or Individual list' : g.collection },
-        ...g.lines.map((line): VatRow => ({ kind: 'line', line })),
-        { kind: 'total', line: g.total },
-      ]).concat([{ kind: 'grand', line: s.grandTotal }])
+    ? [...s.lines.map((line): VatRow => ({ kind: 'line', line })), { kind: 'grand', line: s.grandTotal }]
     : [];
 
   const exportExcel = () => excel.run(async () => {
@@ -56,7 +51,7 @@ export function TenderTypesPage() {
 
   return (
     <div>
-      <PageHeader title="Daily sales summary" note="Sales by tender type, and who collects the money: Company or Individual">
+      <PageHeader title="Daily sales summary" note="Sales by tender type, with the discount on each">
         <ExportExcelButton busy={excel.busy} disabled={!q.data} onClick={exportExcel} title="Download this table as an Excel file" />
       </PageHeader>
       <BillingFilterBar loading={q.isFetching} />
@@ -66,17 +61,17 @@ export function TenderTypesPage() {
       {s && (
         <div className={q.isFetching ? 'space-y-5 opacity-50 transition-opacity' : 'space-y-5'}>
           <Highlights items={[
-            { icon: Building2, label: 'Company collects', value: formatMoney(total('Company')?.incl ?? 0), note: `${formatInt(total('Company')?.payments ?? 0)} payments, incl. VAT` },
-            { icon: User, label: 'Individual collects', value: formatMoney(total('Individual')?.incl ?? 0), note: `${formatInt(total('Individual')?.payments ?? 0)} payments, incl. VAT` },
+            { icon: Receipt, label: 'Payments', value: formatInt(s.grandTotal.payments), note: `${formatInt(s.lines.length)} tender types` },
+            { icon: BadgePercent, label: 'Discount', value: formatMoney(s.grandTotal.discount ?? 0), note: 'given on the receipts' },
             { icon: Wallet, label: 'Grand total incl. VAT', value: formatMoney(s.grandTotal.incl), note: `VAT ${formatMoney(s.grandTotal.vat ?? 0)} · excl. ${formatMoney(s.grandTotal.excl ?? 0)}` },
           ]} />
           <Card>
             <CardHeader>
               <CardTitle>Sales by tender type</CardTitle>
-              <p className="text-sm text-slate-500">VAT is the amount ÷ 11. Brown Point has no VAT. Top-ups are not sales and are left out.</p>
+              <p className="text-sm text-slate-500">VAT is the amount ÷ 11. Brown Point has no VAT. Top-ups are not sales and are left out. A receipt paid with two tenders has its discount shared between them by amount paid.</p>
             </CardHeader>
             <CardContent className="px-0 pb-2">
-              <VatTable first="Tender type" rows={rows} />
+              <VatTable first="Tender type" rows={rows} showDiscount />
             </CardContent>
           </Card>
           {s.topups.payments > 0 && (

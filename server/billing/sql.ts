@@ -68,6 +68,10 @@ export const DEFAULT_COLUMNS = {
     serviceFlow: 'NWV_BR_BWN_Service_Flow',
     type: 'Transaction_Type',
     date: 'Date',
+    /** The receipt's discount, shared out over its payments by amount paid; null = leave discount out */
+    discount: 'Discount_Amount',
+    /** What was paid on the receipt */
+    payment: 'Payment',
   } as Record<string, ColumnName>,
   /** SalesEntries: one row per item on a receipt */
   items: {
@@ -168,14 +172,15 @@ const registerRange = (x: BillingQuery, params: SqlStatement['params']) => {
   params.regToNext = sqlDate(addDays(x.to, 2));
 };
 
-/** Tender totals, step 1: each receipt's sales type and type, from the register. */
+/** Tender totals, step 1: each receipt's sales type, type, discount and amount paid, from the register. */
 export function registerRowsSql(schema: string, c: Columns, x: BillingQuery): SqlStatement {
   const R = c.register;
   const params: SqlStatement['params'] = {};
   registerRange(x, params);
   return {
     text: `SELECT ${ref('r', R.store)} AS store, ${ref('r', R.receipt)} AS receipt, CONVERT(varchar(10), ${ref('r', R.date)}, 23) AS d,
-  ${ref('r', R.salesType)} AS salesType, ${ref('r', R.type)} AS txnType
+  ${ref('r', R.salesType)} AS salesType, ${ref('r', R.type)} AS txnType,
+  ${col('r', R.discount ?? null)} AS discount, ${col('r', R.payment ?? null)} AS paid
 FROM ${table(schema, R.table)} r
 WHERE ${ref('r', R.date)} >= @regFrom AND ${ref('r', R.date)} < @regToNext${storeFilter('r', R.store, x.stores, params, 's')};`,
     params,

@@ -25,7 +25,7 @@ const TENDERS: Record<string, readonly string[]> = {
   other: ['Cash USD', 'Cash USD', 'Cash KHR', 'ABA QR USD', 'ABA QR USD', 'ABA Bank Card', 'Acleda QR', 'Brown Balance', 'Voucher', 'Wingmall'],
 };
 
-interface Receipt { payments: TransactionRow[]; items: ItemRow[] }
+interface Receipt { payments: TransactionRow[]; items: ItemRow[]; discount: number }
 
 const cache = new Map<string, Receipt[]>();
 function receipts(store: string, date: string): Receipt[] {
@@ -70,7 +70,7 @@ function receipts(store: string, date: string): Receipt[] {
         txnType: topup ? 'TOPUP' : 'SALE',
       };
     });
-    out.push({ payments, items });
+    out.push({ payments, items, discount: r2(items.reduce((s, it) => s + it.discountAmount, 0)) });
   }
   cache.set(key, out);
   return out;
@@ -95,12 +95,17 @@ export function demoBilling(storeCodes: string[], delay: () => Promise<unknown> 
     async tenderTotals(q) {
       await delay();
       const m = new Map<string, TenderTotal>();
-      for (const p of all(q, storeCodes).flatMap((x) => x.payments)) {
-        const k = `${p.tenderType}|${p.salesType}|${p.txnType}`;
-        const t = m.get(k) ?? { tenderType: p.tenderType, salesType: p.salesType, txnType: p.txnType, payments: 0, amount: 0 };
-        t.payments++;
-        t.amount = r2(t.amount + p.amount);
-        m.set(k, t);
+      for (const rc of all(q, storeCodes)) {
+        const paid = rc.payments.reduce((s, p) => s + p.amount, 0);
+        for (const p of rc.payments) {
+          const k = `${p.tenderType}|${p.salesType}|${p.txnType}`;
+          const t = m.get(k) ?? { tenderType: p.tenderType, salesType: p.salesType, txnType: p.txnType, payments: 0, amount: 0, discount: 0 };
+          t.payments++;
+          t.amount = r2(t.amount + p.amount);
+          // The receipt's discount, shared out over its payments by amount paid.
+          t.discount = r2(t.discount + (paid ? (rc.discount * p.amount) / paid : 0));
+          m.set(k, t);
+        }
       }
       return [...m.values()];
     },

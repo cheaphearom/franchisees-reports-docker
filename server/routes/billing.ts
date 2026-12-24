@@ -28,11 +28,13 @@ const Query = z.object({
 async function billingQuery(c: Context<AppEnv>) {
   const q = parse(Query, c.req.query());
   const today = localDate(Date.now(), c.var.config.reportTimezone);
-  const to = q.to ?? q.from ?? today;
-  const from = q.from ?? to;
-  if (from > to) throw new HTTPException(400, { message: '"from" must not be after "to"' });
-  if (daysBetween(from, to).length > BILLING_MAX_DAYS) throw new HTTPException(400, { message: `At most ${BILLING_MAX_DAYS} days at a time` });
-  if (to > addDays(today, 1)) throw new HTTPException(400, { message: 'That date is in the future' });
+  const asked = q.to ?? q.from ?? today;
+  const from = q.from ?? asked;
+  if (from > asked) throw new HTTPException(400, { message: '"from" must not be after "to"' });
+  if (daysBetween(from, asked).length > BILLING_MAX_DAYS) throw new HTTPException(400, { message: `At most ${BILLING_MAX_DAYS} days at a time` });
+  if (from > addDays(today, 1)) throw new HTTPException(400, { message: 'That date is in the future' });
+  // This week or this month: the days still to come are left out.
+  const to = asked > addDays(today, 1) ? addDays(today, 1) : asked;
   const user = c.var.user;
   let stores: string[] | null;
   if (user.role === 'admin') {

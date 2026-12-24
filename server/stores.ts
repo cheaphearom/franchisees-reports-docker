@@ -4,7 +4,7 @@ import type { SessionUser, Store } from '../shared/types.js';
 import type { DB } from './db/client.js';
 import { stores, userStores } from './db/schema.js';
 
-const toStore = (s: typeof stores.$inferSelect): Store => ({ code: s.code, name: s.name, isActive: s.isActive });
+const toStore = (s: typeof stores.$inferSelect): Store => ({ code: s.code, name: s.name, location: s.location, isActive: s.isActive });
 
 /** Every store, active or not, for the admin pages. */
 export async function allStores(db: DB): Promise<Store[]> {
@@ -17,7 +17,7 @@ export async function storesFor(db: DB, user: SessionUser): Promise<Store[]> {
     return (await db.select().from(stores).where(eq(stores.isActive, true)).orderBy(asc(stores.code))).map(toStore);
   }
   const rows = await db
-    .select({ code: stores.code, name: stores.name, isActive: stores.isActive })
+    .select({ code: stores.code, name: stores.name, location: stores.location, isActive: stores.isActive })
     .from(userStores)
     .innerJoin(stores, eq(stores.code, userStores.storeId))
     .where(and(eq(userStores.userId, user.id), eq(stores.isActive, true)))

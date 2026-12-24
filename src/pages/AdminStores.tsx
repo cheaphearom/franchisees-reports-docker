@@ -15,7 +15,7 @@ export function AdminStoresPage() {
   const [search, setSearch] = useState('');
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const all = stores.data ?? [];
-  const shown = all.filter((s) => words.every((w) => `${s.code} ${s.name} ${s.isActive ? 'active' : 'turned off'}`.toLowerCase().includes(w)));
+  const shown = all.filter((s) => words.every((w) => `${s.code} ${s.name} ${s.location ?? ''} ${s.isActive ? 'active' : 'turned off'}`.toLowerCase().includes(w)));
   const franchiseesOf = (code: string) => (users.data ?? []).filter((u) => u.role === 'franchisee' && u.isActive && u.storeCodes.includes(code));
 
   return (
@@ -39,7 +39,7 @@ export function AdminStoresPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => e.key === 'Escape' && setSearch('')}
-                placeholder="Search code or name…"
+                placeholder="Search code, name or location…"
                 aria-label="Search stores"
                 className="pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden"
               />
@@ -53,17 +53,17 @@ export function AdminStoresPage() {
           </div>
           <Table>
             <thead>
-              <tr><Th>Code</Th><Th>Name</Th><Th>Franchisees</Th><Th>Status</Th><Th /></tr>
+              <tr><Th>Code</Th><Th>Name</Th><Th>Location</Th><Th>Franchisees</Th><Th>Status</Th><Th /></tr>
             </thead>
             <tbody>
               {stores.isLoading && [0, 1, 2].map((i) => (
-                <tr key={i}>{[0, 1, 2, 3, 4].map((j) => <Td key={j}><Skeleton className="h-5 w-full" /></Td>)}</tr>
+                <tr key={i}>{[0, 1, 2, 3, 4, 5].map((j) => <Td key={j}><Skeleton className="h-5 w-full" /></Td>)}</tr>
               ))}
               {stores.data && all.length === 0 && (
-                <tr><Td colSpan={5} className="py-8 text-center text-slate-500">No stores yet. Click <b>Add store</b> to add the first one.</Td></tr>
+                <tr><Td colSpan={6} className="py-8 text-center text-slate-500">No stores yet. Click <b>Add store</b> to add the first one.</Td></tr>
               )}
               {stores.data && all.length > 0 && shown.length === 0 && (
-                <tr><Td colSpan={5} className="py-8 text-center text-slate-500">No stores match “{search.trim()}”.</Td></tr>
+                <tr><Td colSpan={6} className="py-8 text-center text-slate-500">No stores match “{search.trim()}”.</Td></tr>
               )}
               {shown.map((s) => {
                 const who = franchiseesOf(s.code);
@@ -71,6 +71,7 @@ export function AdminStoresPage() {
                   <tr key={s.code} className={s.isActive ? '' : 'text-slate-400'}>
                     <Td className="font-medium">{s.code}</Td>
                     <Td>{s.name}</Td>
+                    <Td className="text-slate-500">{s.location ?? '–'}</Td>
                     <Td className="max-w-xs">{who.map((u) => u.name).join(', ') || <span className="text-slate-400">None</span>}</Td>
                     <Td>{s.isActive ? 'Active' : 'Turned off'}</Td>
                     <Td className="text-right"><Button variant="outline" className="h-8" onClick={() => setEditing({ mode: 'edit', store: s })}>Edit</Button></Td>
@@ -90,10 +91,11 @@ function StoreForm({ editing, onDone }: { editing: NonNullable<Editing>; onDone:
   const existing = editing.mode === 'edit' ? editing.store : null;
   const [code, setCode] = useState(existing?.code ?? '');
   const [name, setName] = useState(existing?.name ?? '');
+  const [location, setLocation] = useState(existing?.location ?? '');
   const [isActive, setIsActive] = useState(existing?.isActive ?? true);
 
   const save = useMutation({
-    mutationFn: () => (existing ? api.admin.updateStore(existing.code, { name, isActive }) : api.admin.createStore({ code: code.trim(), name })),
+    mutationFn: () => (existing ? api.admin.updateStore(existing.code, { name, location, isActive }) : api.admin.createStore({ code: code.trim(), name, location })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['admin'] });
       qc.invalidateQueries({ queryKey: ['stores'] });
@@ -118,6 +120,10 @@ function StoreForm({ editing, onDone }: { editing: NonNullable<Editing>; onDone:
             <div className="space-y-1.5">
               <Label htmlFor="s-name">Name</Label>
               <Input id="s-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={150} placeholder="Riverside" />
+            </div>
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="s-location">Location</Label>
+              <Input id="s-location" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={200} placeholder="Chamkarmon, Phnom Penh" />
             </div>
           </div>
           {existing && (

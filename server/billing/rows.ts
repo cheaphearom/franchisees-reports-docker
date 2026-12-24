@@ -14,7 +14,7 @@ const opt = (v: unknown) => (v === null || v === undefined || v === '' ? null : 
 
 // Rows as SQL Server returns them -> the report types.
 export const toTenderTotal = (x: Record<string, unknown>): TenderTotal => ({
-  tenderType: str(x.tenderType).trim(), salesType: opt(x.salesType), txnType: opt(x.txnType), payments: num(x.payments), amount: num(x.amount),
+  tenderType: str(x.tenderType).trim(), salesType: opt(x.salesType), txnType: opt(x.txnType), payments: num(x.payments), amount: num(x.amount), discount: num(x.discount),
 });
 export const toTransaction = (x: Record<string, unknown>): TransactionRow => ({
   transactionNo: x.transactionNo as string | number, store: str(x.store).trim(), receipt: str(x.receipt).trim(), date: str(x.date), time: str(x.time),

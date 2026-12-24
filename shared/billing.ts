@@ -10,6 +10,11 @@ export interface TenderTotal {
   txnType: string | null;
   payments: number;
   amount: number;
+  /**
+   * The receipts' discount, shared out over their payments by amount paid (an estimate when a receipt has
+   * more than one tender). 0 when the source does not send it.
+   */
+  discount: number;
 }
 
 export interface TenderTotalsReport {
@@ -109,31 +114,36 @@ export interface VatLine {
   label: string;
   payments: number;
   incl: number;
+  /** Discount on the receipts behind this line (Sheet 1 only) */
+  discount?: number;
   /** null: no VAT on this line (e.g. Brown Point, top-ups) */
   vat: number | null;
   excl: number | null;
 }
 
-interface Acc { payments: number; incl: number; vatBase: number }
+interface Acc { payments: number; incl: number; vatBase: number; discount?: number }
 const line = (label: string, a: Acc, vatApplies = true): VatLine => {
   const vat = vatApplies && a.vatBase !== 0 ? vatOf(a.vatBase) : vatApplies && a.incl !== 0 ? 0 : null;
-  return { label, payments: a.payments, incl: round2(a.incl), vat, excl: vat === null ? null : round2(a.vatBase - vat) };
+  return { label, payments: a.payments, incl: round2(a.incl), ...(a.discount !== undefined && { discount: round2(a.discount) }), vat, excl: vat === null ? null : round2(a.vatBase - vat) };
 };
 const totalLine = (label: string, lines: VatLine[]): VatLine => {
   const incl = round2(lines.reduce((s, l) => s + l.incl, 0));
   const vat = round2(lines.reduce((s, l) => s + (l.vat ?? 0), 0));
   const excl = round2(lines.reduce((s, l) => s + (l.excl ?? 0), 0));
-  return { label, payments: lines.reduce((s, l) => s + l.payments, 0), incl, vat, excl };
+  const withDiscount = lines.some((l) => l.discount !== undefined);
+  const discount = round2(lines.reduce((s, l) => s + (l.discount ?? 0), 0));
+  return { label, payments: lines.reduce((s, l) => s + l.payments, 0), incl, ...(withDiscount && { discount }), vat, excl };
 };
 
 export interface TenderSummary {
-  groups: { collection: Collection; lines: VatLine[]; total: VatLine }[];
+  /** One line per tender type, in the order of the Company and Individual lists, then any others by name */
+  lines: VatLine[];
   grandTotal: VatLine;
   /** Top-up payments, left out of this sheet */
   topups: { payments: number; amount: number };
 }
 
-/** Sheet 1: sales by tender type, grouped by who collects the money. VAT per line, so totals match the sample. */
+/** Sheet 1: sales by tender type, with the discount on each. VAT per line, so totals match the sample. */
 export function tenderSummary(rows: TenderTotal[]): TenderSummary {
   const byTender = new Map<string, Acc>();
   const topups = { payments: 0, amount: 0 };
@@ -143,26 +153,23 @@ export function tenderSummary(rows: TenderTotal[]): TenderSummary {
       topups.amount = round2(topups.amount + r.amount);
       continue;
     }
-    const a = byTender.get(r.tenderType) ?? { payments: 0, incl: 0, vatBase: 0 };
+    const a = byTender.get(r.tenderType) ?? { payments: 0, incl: 0, vatBase: 0, discount: 0 };
     a.payments += r.payments;
     a.incl += r.amount;
+    a.discount = (a.discount ?? 0) + (r.discount ?? 0);
     if (hasVat(r.tenderType)) a.vatBase += r.amount;
     byTender.set(r.tenderType, a);
   }
-  const groups = (['Company', 'Individual', 'Not set'] as Collection[]).map((collection) => {
-    const list = BILLING_RULES[collection === 'Company' ? 'company' : 'individual'];
-    const lines = [...byTender]
-      .filter(([t]) => collectionOf(t) === collection)
-      // Same order as the sample sheet, then any others by name.
-      .sort(([a], [b]) => {
-        const ia = list.findIndex((x) => norm(x) === norm(a));
-        const ib = list.findIndex((x) => norm(x) === norm(b));
-        return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a.localeCompare(b);
-      })
-      .map(([t, a]) => line(t, a, hasVat(t)));
-    return { collection, lines, total: totalLine(`Total ${collection === 'Not set' ? 'not set' : collection}`, lines) };
-  }).filter((g) => g.collection !== 'Not set' || g.lines.length);
-  return { groups, grandTotal: totalLine('GRAND TOTAL', groups.map((g) => g.total)), topups };
+  // Same order as the sample sheet (Company tenders, then Individual), then any others by name.
+  const order = [...BILLING_RULES.company, ...BILLING_RULES.individual].map(norm);
+  const rank = (t: string) => {
+    const k = order.indexOf(norm(t));
+    return k < 0 ? 999 : k;
+  };
+  const lines = [...byTender]
+    .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+    .map(([t, a]) => line(t, a, hasVat(t)));
+  return { lines, grandTotal: totalLine('GRAND TOTAL', lines), topups };
 }
 
 export interface SalesTypeSummary {

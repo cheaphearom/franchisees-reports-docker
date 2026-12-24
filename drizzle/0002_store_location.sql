@@ -1,0 +1,1 @@
+ALTER TABLE "stores" ADD COLUMN "location" varchar(200);

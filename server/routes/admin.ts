@@ -30,8 +30,9 @@ const UpdateUser = z.object({
   storeCodes: StoreCodes.optional(),
 });
 
-const CreateStore = z.object({ code: StoreCode, name: z.string().trim().min(1).max(150) });
-const UpdateStore = z.object({ name: z.string().trim().min(1).max(150).optional(), isActive: z.boolean().optional() });
+const Location = z.string().trim().max(200).transform((v) => v || null);
+const CreateStore = z.object({ code: StoreCode, name: z.string().trim().min(1).max(150), location: Location.optional() });
+const UpdateStore = z.object({ name: z.string().trim().min(1).max(150).optional(), location: Location.optional(), isActive: z.boolean().optional() });
 
 async function saveStores(db: DB, userId: string, codes: string[] | undefined) {
   if (codes === undefined) return;
@@ -94,8 +95,8 @@ export const adminRoutes = new Hono<AppEnv>()
     const body = await parseJson(c, CreateStore);
     const [exists] = await c.var.db.select({ code: stores.code }).from(stores).where(eq(stores.code, body.code));
     if (exists) throw new HTTPException(409, { message: `Store ${body.code} already exists` });
-    await c.var.db.insert(stores).values({ code: body.code, name: body.name });
-    return c.json({ data: { code: body.code, name: body.name, isActive: true } }, 201);
+    await c.var.db.insert(stores).values({ code: body.code, name: body.name, location: body.location ?? null });
+    return c.json({ data: { code: body.code, name: body.name, location: body.location ?? null, isActive: true } }, 201);
   })
   .patch('/stores/:code', async (c) => {
     const code = c.req.param('code');
@@ -104,8 +105,9 @@ export const adminRoutes = new Hono<AppEnv>()
     if (!found) throw new HTTPException(404, { message: 'Store not found' });
     await c.var.db.update(stores).set({
       ...(body.name !== undefined && { name: body.name }),
+      ...(body.location !== undefined && { location: body.location }),
       ...(body.isActive !== undefined && { isActive: body.isActive }),
     }).where(eq(stores.code, code));
     const [s] = await c.var.db.select().from(stores).where(eq(stores.code, code));
-    return c.json({ data: { code: s.code, name: s.name, isActive: s.isActive } });
+    return c.json({ data: { code: s.code, name: s.name, location: s.location, isActive: s.isActive } });
   });

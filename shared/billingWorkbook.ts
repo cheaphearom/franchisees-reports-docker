@@ -33,18 +33,21 @@ function vatRow(l: VatLine, total = false): Cell[] {
 
 const VAT_HEAD = ['Payments', 'Net amount incl. VAT', 'VAT 10%', 'Net amount excl. VAT'];
 
-/** Sheet 1: sales by tender type, Company and Individual. */
+/** Sheet 1: sales by tender type, with the discount on each, and the grand total. */
 export function tenderWorkbook(rows: TenderTotal[], i: BillingExportInfo): Sheet[] {
   const s = tenderSummary(rows);
-  const out: Cell[][] = [...header('Sales by tender type', i, 'VAT = amount ÷ 11. Brown Point has no VAT. Top-ups are not sales and are left out.'), head(['Tender type', ...VAT_HEAD], 1)];
-  for (const g of s.groups) {
-    out.push([{ v: g.collection === 'Not set' ? 'Not set (add to the Company or Individual list)' : g.collection, s: 'textTotal' }]);
-    for (const l of g.lines) out.push(vatRow(l));
-    out.push(vatRow(g.total, true), []);
-  }
-  out.push(vatRow(s.grandTotal, true));
+  const out: Cell[][] = [
+    ...header('Sales by tender type', i, 'VAT = amount ÷ 11. Brown Point has no VAT. Top-ups are not sales and are left out. Discount: each receipt\'s discount, shared out over its payments by amount paid.'),
+    head(['Tender type', 'Payments', 'Discount', ...VAT_HEAD.slice(1)], 1),
+  ];
+  const withDiscount = (l: VatLine, total = false): Cell[] => {
+    const r = vatRow(l, total);
+    return [r[0], r[1], { v: l.discount ?? 0, s: total ? 'moneyTotal' : 'money' }, ...r.slice(2)];
+  };
+  for (const l of s.lines) out.push(withDiscount(l));
+  out.push(withDiscount(s.grandTotal, true));
   if (s.topups.payments) out.push([], [{ v: `Top-ups left out: ${s.topups.payments} payments, ${s.topups.amount.toFixed(2)} incl. (no VAT).`, s: 'note' }]);
-  return [{ name: 'Tender types', cols: [34, 11, 22, 14, 22], rows: out }];
+  return [{ name: 'Tender types', cols: [34, 11, 14, 22, 14, 22], rows: out }];
 }
 
 /** Sheet 2: sales by sales type, then top-ups and the grand total. */

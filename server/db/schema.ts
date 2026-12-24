@@ -17,6 +17,8 @@ export const users = pgTable('users', {
 export const stores = pgTable('stores', {
   code: varchar('code', { length: 64 }).primaryKey(),
   name: varchar('name', { length: 150 }).notNull(),
+  /** Where the store is, e.g. "Chamkarmon, Phnom Penh"; shown when the store is picked */
+  location: varchar('location', { length: 200 }),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

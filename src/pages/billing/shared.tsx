@@ -1,6 +1,6 @@
 // What the four billing pages share: the filters (kept while moving between the pages), the filter bar,
 // the page header, the debounced search and the pager.
-import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MapPin, Search, X } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { DateInput, FilterBar, StoreSelect, useStores } from '@/components/Filters';
 import { useSession } from '@/lib/auth';
@@ -9,16 +9,52 @@ import { addDays, todayStr } from '@/lib/utils';
 
 export const BILLING_MAX_DAYS = 35;
 
-/** store: one store code, or '' for all the stores the user may see. */
-export interface BillingFilters { from: string; to: string; store: string }
+/** day: one day; week: Monday to Sunday; month: the 1st to the last day. */
+export type RangeMode = 'day' | 'week' | 'month';
+
+/** store: one store code, or '' for all the stores the user may see. The API takes from and to. */
+export interface BillingFilters { mode: RangeMode; from: string; to: string; store: string }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** The Monday of the week that holds this day. */
+export function mondayOf(day: string) {
+  const dow = new Date(`${day}T00:00:00Z`).getUTCDay(); // 0 = Sunday
+  return addDays(day, dow === 0 ? -6 : 1 - dow);
+}
+
+/** The first and last day of the range of this kind that holds this day. */
+export function rangeOf(mode: RangeMode, day: string): { from: string; to: string } {
+  if (mode === 'week') {
+    const from = mondayOf(day);
+    return { from, to: addDays(from, 6) };
+  }
+  if (mode === 'month') {
+    const from = `${day.slice(0, 7)}-01`;
+    const next = new Date(`${from}T00:00:00Z`);
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    return { from, to: addDays(next.toISOString().slice(0, 10), -1) };
+  }
+  return { from: day, to: day };
+}
+
+/** "1 – 7 Dec 2026", "Dec 2026" or "10 Dec 2026". */
+export function rangeText(mode: RangeMode, from: string, to: string) {
+  const d = (x: string) => `${Number(x.slice(8, 10))} ${MONTHS[Number(x.slice(5, 7)) - 1]} ${x.slice(0, 4)}`;
+  if (mode === 'month') return `${MONTHS[Number(from.slice(5, 7)) - 1]} ${from.slice(0, 4)}`;
+  if (from === to) return d(from);
+  return from.slice(0, 7) === to.slice(0, 7) ? `${Number(from.slice(8, 10))} – ${d(to)}` : `${d(from)} – ${d(to)}`;
+}
 
 let filters: BillingFilters = (() => {
   try {
-    const saved = JSON.parse(sessionStorage.getItem('billing-filters') ?? 'null') as BillingFilters | null;
-    // The pages show one day at a time; an older saved range becomes its last day.
-    if (saved?.to) return { from: saved.to, to: saved.to, store: saved.store ?? '' };
+    const saved = JSON.parse(sessionStorage.getItem('billing-filters') ?? 'null') as Partial<BillingFilters> | null;
+    if (saved?.to) {
+      const mode: RangeMode = saved.mode === 'week' || saved.mode === 'month' ? saved.mode : 'day';
+      return { mode, ...rangeOf(mode, mode === 'day' ? saved.to : (saved.from ?? saved.to)), store: saved.store ?? '' };
+    }
   } catch { /* ignore */ }
-  return { from: todayStr(), to: todayStr(), store: '' };
+  return { mode: 'day', from: todayStr(), to: todayStr(), store: '' };
 })();
 const listeners = new Set<() => void>();
 
@@ -33,30 +69,87 @@ export function useBillingFilters(): [BillingFilters, (f: Partial<BillingFilters
   return [f, set];
 }
 
+/** The last 24 months, newest first, as "YYYY-MM". */
+function recentMonths(today: string) {
+  const out: string[] = [];
+  let y = Number(today.slice(0, 4));
+  let m = Number(today.slice(5, 7));
+  for (let k = 0; k < 24; k++) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`);
+    if (--m === 0) { m = 12; y--; }
+  }
+  return out;
+}
+
 export function BillingFilterBar({ loading, children }: { loading: boolean; children?: ReactNode }) {
   const [f, set] = useBillingFilters();
   const isAdmin = useSession().data?.role === 'admin';
   const today = todayStr();
-  const presets = [
-    { label: 'Today', from: today, to: today },
-    { label: 'Yesterday', from: addDays(today, -1), to: addDays(today, -1) },
+  const pick = (mode: RangeMode, day: string) => set({ mode, ...rangeOf(mode, day) });
+  const lastWeek = addDays(mondayOf(today), -7);
+  const lastMonth = addDays(`${today.slice(0, 7)}-01`, -1);
+  const presets: { label: string; mode: RangeMode; day: string }[] = [
+    { label: 'Today', mode: 'day', day: today },
+    { label: 'Yesterday', mode: 'day', day: addDays(today, -1) },
+    { label: 'This week', mode: 'week', day: today },
+    { label: 'Last week', mode: 'week', day: lastWeek },
+    { label: 'This month', mode: 'month', day: today },
+    { label: 'Last month', mode: 'month', day: lastMonth },
   ];
+  const modes: { mode: RangeMode; label: string }[] = [{ mode: 'day', label: 'Day' }, { mode: 'week', label: 'Week' }, { mode: 'month', label: 'Month' }];
   return (
     <>
     <FilterBar>
-      {/* One day: the API still takes from and to, both set to this day. */}
-      <DateInput label="Day" value={f.from} onChange={(day) => set({ from: day, to: day })} max={today} />
+      <div className="space-y-1.5">
+        <span className="block text-sm font-medium">Range</span>
+        <div role="radiogroup" aria-label="Range" className="flex h-9 rounded-md border border-slate-300 p-0.5 dark:border-white/15">
+          {modes.map((m) => (
+            <button
+              key={m.mode}
+              type="button"
+              role="radio"
+              aria-checked={f.mode === m.mode}
+              onClick={() => f.mode !== m.mode && pick(m.mode, f.to > today ? today : f.to)}
+              className={'rounded px-3 text-sm font-medium transition-colors ' + (f.mode === m.mode ? 'bg-ink text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10')}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {f.mode === 'day' && <DateInput label="Day" value={f.from} onChange={(day) => pick('day', day)} max={today} />}
+      {f.mode === 'week' && (
+        <DateInput label="Week of (Mon – Sun)" value={f.from} onChange={(day) => pick('week', day)} max={today} />
+      )}
+      {f.mode === 'month' && (
+        <div className="space-y-1.5">
+          <label htmlFor="billing-month" className="block text-sm font-medium">Month</label>
+          <select
+            id="billing-month"
+            value={f.from.slice(0, 7)}
+            onChange={(e) => pick('month', `${e.target.value}-01`)}
+            className="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm dark:border-white/15 dark:bg-transparent"
+          >
+            {recentMonths(today).map((m) => <option key={m} value={m}>{MONTHS[Number(m.slice(5, 7)) - 1]} {m.slice(0, 4)}</option>)}
+          </select>
+        </div>
+      )}
       <StoreSelect value={f.store} onChange={(store) => set({ store })} allLabel={isAdmin ? 'All stores' : 'All my stores'} />
       <div className="flex flex-wrap gap-1">
-        {presets.map((p) => (
-          <Button key={p.label} variant="ghost" className={'h-9 px-2.5 text-ink ' + (p.from === f.from && p.to === f.to ? 'bg-ink/10' : '')} onClick={() => set({ from: p.from, to: p.to })} title={p.from}>
-            {p.label}
-          </Button>
-        ))}
+        {presets.map((p) => {
+          const r = rangeOf(p.mode, p.day);
+          const on = p.mode === f.mode && r.from === f.from && r.to === f.to;
+          return (
+            <Button key={p.label} variant="ghost" className={'h-9 px-2.5 text-ink ' + (on ? 'bg-ink/10' : '')} onClick={() => pick(p.mode, p.day)} title={rangeText(p.mode, r.from, r.to)}>
+              {p.label}
+            </Button>
+          );
+        })}
       </div>
       {children}
       <LoadingBadge show={loading} label="Loading from the office database…" />
     </FilterBar>
+    {f.mode !== 'day' && <p className="-mt-2 mb-3 text-sm text-slate-500">Showing <b className="font-semibold text-ink dark:text-slate-200">{rangeText(f.mode, f.from, f.to)}</b>{f.to > today ? ' (so far)' : ''}</p>}
     <NoStoresNote />
     </>
   );
@@ -65,11 +158,13 @@ export function BillingFilterBar({ loading, children }: { loading: boolean; chil
 export function PageHeader({ title, note, children }: { title: string; note: string; children?: ReactNode }) {
   const [f] = useBillingFilters();
   const store = useStoreLabel(f.store);
+  const location = useStores().data?.find((s) => s.code === f.store)?.location;
   const isAdmin = useSession().data?.role === 'admin';
   return (
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-gold-ink">Sales reports · {store ?? (isAdmin ? 'all stores' : 'all my stores')}</p>
+        {f.store && location && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} aria-hidden />{location}</p>}
         <h1 className="text-xl font-semibold">{title}</h1>
         <p className="text-sm text-slate-500">{note}</p>
       </div>

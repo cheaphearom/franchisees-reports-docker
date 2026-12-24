@@ -26,10 +26,11 @@ describe('tender totals from SQL Server', () => {
     const { calls, billing } = fake({
       names: [{ code: '01', name: 'Cash KHR' }, { code: '11', name: 'ABA QR USD' }],
       register: [
-        { store: 'F001 ', receipt: 'R1', d: '2026-12-01', salesType: 'DINEIN', txnType: 'SALE' },
+        { store: 'F001 ', receipt: 'R1', d: '2026-12-01', salesType: 'DINEIN', txnType: 'SALE', discount: -2, paid: 10 },
         // the same receipt twice: the latest row wins, nothing is counted twice
-        { store: 'F001', receipt: 'R2', d: '2026-11-30', salesType: 'DINEIN', txnType: 'SALE' },
-        { store: 'F001', receipt: 'R2', d: '2026-12-01', salesType: 'DELIVERY', txnType: 'SALE' },
+        { store: 'F001', receipt: 'R2', d: '2026-11-30', salesType: 'DINEIN', txnType: 'SALE', discount: 9, paid: 5 },
+        // amount paid not known: the whole discount goes to the first payment
+        { store: 'F001', receipt: 'R2', d: '2026-12-01', salesType: 'DELIVERY', txnType: 'SALE', discount: 1, paid: 0 },
       ],
       payments: [
         { store: 'F001', receipt: 'R1', tenderType: null, tenderCode: '1', amount: 10.1 },
@@ -40,10 +41,11 @@ describe('tender totals from SQL Server', () => {
       ],
     });
     expect(await billing.tenderTotals({ from: '2026-12-01', to: '2026-12-01', stores: ['F001', 'F002'] })).toEqual([
-      { tenderType: '77', salesType: null, txnType: null, payments: 1, amount: 1 },
-      { tenderType: 'ABA QR USD', salesType: 'DELIVERY', txnType: 'SALE', payments: 1, amount: 5 },
-      { tenderType: 'Cash KHR', salesType: 'DINEIN', txnType: 'SALE', payments: 2, amount: 10 },
-      { tenderType: 'Grab', salesType: null, txnType: null, payments: 1, amount: 2.5 },
+      { tenderType: '77', salesType: null, txnType: null, payments: 1, amount: 1, discount: 0 },
+      { tenderType: 'ABA QR USD', salesType: 'DELIVERY', txnType: 'SALE', payments: 1, amount: 5, discount: 1 },
+      // discount 2 on a receipt paid 10: shared by amount (10.10 and the -0.10 change line)
+      { tenderType: 'Cash KHR', salesType: 'DINEIN', txnType: 'SALE', payments: 2, amount: 10, discount: 2 },
+      { tenderType: 'Grab', salesType: null, txnType: null, payments: 1, amount: 2.5, discount: 0 },
     ]);
     const reg = calls.find((c) => c.text.includes('TransactionRegisters'))!;
     expect(reg.params).toEqual({ regFrom: '20261130', regToNext: '20261203', s0: 'F001', s1: 'F002' });

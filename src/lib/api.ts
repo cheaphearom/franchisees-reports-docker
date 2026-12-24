@@ -50,9 +50,9 @@ export const api = {
     updateUser: (id: string, u: Partial<{ name: string; password: string; role: Role; isActive: boolean; storeCodes: string[] }>) =>
       request<{ data: AdminUser }>(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(u) }).then((r) => r.data),
     stores: () => request<{ data: Store[] }>('/admin/stores').then((r) => r.data),
-    createStore: (s: { code: string; name: string }) =>
+    createStore: (s: { code: string; name: string; location?: string }) =>
       request<{ data: Store }>('/admin/stores', { method: 'POST', body: JSON.stringify(s) }).then((r) => r.data),
-    updateStore: (code: string, s: Partial<{ name: string; isActive: boolean }>) =>
+    updateStore: (code: string, s: Partial<{ name: string; location: string; isActive: boolean }>) =>
       request<{ data: Store }>(`/admin/stores/${encodeURIComponent(code)}`, { method: 'PATCH', body: JSON.stringify(s) }).then((r) => r.data),
   },
 };

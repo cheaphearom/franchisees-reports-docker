@@ -13,7 +13,7 @@ const billing: BillingSource = {
   name: 'fake',
   tenderTotals: async (q) => {
     billingSeen.push(q);
-    return [{ tenderType: 'Grab', salesType: 'DELIVERY', txnType: 'SALE', payments: 2, amount: 22 }];
+    return [{ tenderType: 'Grab', salesType: 'DELIVERY', txnType: 'SALE', payments: 2, amount: 22, discount: 0 }];
   },
   transactions: async (q) => ({ from: q.from, to: q.to, page: q.page, pageSize: q.pageSize, count: 0, hasMore: false, data: [] }),
   items: async (q) => {

@@ -3,13 +3,13 @@ import { collectionOf, salesTypeOf, salesTypeSummary, tenderSummary, type Tender
 import { billingFileName, itemsWorkbook, salesTypeWorkbook, tenderWorkbook, transactionsWorkbook } from '../shared/billingWorkbook.js';
 import { buildXlsx } from '../shared/xlsx.js';
 
-const t = (tenderType: string, amount: number, salesType: string | null = 'DINE-IN', txnType: string | null = 'SALE', payments = 1): TenderTotal => ({ tenderType, salesType, txnType, payments, amount });
+const t = (tenderType: string, amount: number, salesType: string | null = 'DINE-IN', txnType: string | null = 'SALE', payments = 1, discount = 0): TenderTotal => ({ tenderType, salesType, txnType, payments, amount, discount });
 
 const rows = [
-  t('Cash KHR', 110),
+  t('Cash KHR', 110, 'DINE-IN', 'SALE', 1, 4.5),
   t('Brown Point', 22, 'PICKUP'),
   t('Cash USD', 55, 'SELF DINEIN', 'SALE', 2),
-  t('Grab', 33, 'DELIVERY'),
+  t('Grab', 33, 'DELIVERY', 'SALE', 1, 1.25),
   t('Cash USD', 50, 'TOPUP', 'TOPUP'),
   t('Mystery Pay', 11, 'TAKE-AWAY'),
 ];
@@ -26,15 +26,17 @@ describe('billing rules', () => {
     expect(salesTypeOf('NEG ADJ')).toBe('NEG ADJ');
   });
 
-  it('Sheet 1: VAT is ÷ 11, Brown Point has none, top-ups are left out, unknown tenders are flagged', () => {
+  it('Sheet 1: one list of tenders with discount, VAT ÷ 11, Brown Point has none, top-ups left out', () => {
     const s = tenderSummary(rows);
-    const company = s.groups.find((g) => g.collection === 'Company')!;
-    expect(company.lines.map((l) => [l.label, l.incl, l.vat, l.excl])).toEqual([['Cash KHR', 110, 10, 100], ['Brown Point', 22, null, null]]);
-    expect(company.total).toMatchObject({ incl: 132, vat: 10, excl: 100 });
-    const individual = s.groups.find((g) => g.collection === 'Individual')!;
-    expect(individual.total).toMatchObject({ payments: 3, incl: 88, vat: 8, excl: 80 });
-    expect(s.groups.find((g) => g.collection === 'Not set')!.lines[0].label).toBe('Mystery Pay');
-    expect(s.grandTotal).toMatchObject({ incl: 231, vat: 19, excl: 190 });
+    // Company tenders first, then Individual, then unknown ones by name.
+    expect(s.lines.map((l) => [l.label, l.payments, l.discount, l.incl, l.vat, l.excl])).toEqual([
+      ['Cash KHR', 1, 4.5, 110, 10, 100],
+      ['Brown Point', 1, 0, 22, null, null],
+      ['Cash USD', 2, 0, 55, 5, 50],
+      ['Grab', 1, 1.25, 33, 3, 30],
+      ['Mystery Pay', 1, 0, 11, 1, 10],
+    ]);
+    expect(s.grandTotal).toMatchObject({ payments: 6, discount: 5.75, incl: 231, vat: 19, excl: 190 });
     expect(s.topups).toEqual({ payments: 1, amount: 50 });
   });
 

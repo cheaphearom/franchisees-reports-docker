@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, ChevronDown, MapPin, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Input, Label, Select } from './ui';
 import { api } from '@/lib/api';
@@ -10,7 +10,7 @@ export function useStores() {
   return useQuery({ queryKey: ['stores'], queryFn: api.stores, staleTime: 5 * 60_000 });
 }
 
-/** Store picker you can type in: type a code or name (e.g. "F001" or "toul kork") and pick from the matches. */
+/** Store picker you can type in: type a code, name or location (e.g. "F001", "toul kork" or "siem reap") and pick from the matches. */
 export function StoreSelect({ value, onChange, allLabel }: { value: string; onChange: (v: string) => void; allLabel: string }) {
   const { data: stores = [], isLoading } = useStores();
   const [open, setOpen] = useState(false);
@@ -24,8 +24,11 @@ export function StoreSelect({ value, onChange, allLabel }: { value: string; onCh
   const label = selected ? `${selected.code} · ${selected.name}` : stores.length === 1 ? `${stores[0].code} · ${stores[0].name}` : all;
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const matches = stores.filter((s) => words.every((w) => `${s.code} ${s.name}`.toLowerCase().includes(w)));
-  const options = [...(words.length === 0 ? [{ code: '', text: all }] : []), ...matches.map((s) => ({ code: s.code, text: `${s.code} · ${s.name}` }))];
+  const matches = stores.filter((s) => words.every((w) => `${s.code} ${s.name} ${s.location ?? ''}`.toLowerCase().includes(w)));
+  const options: { code: string; text: string; location?: string | null }[] = [
+    ...(words.length === 0 ? [{ code: '', text: all }] : []),
+    ...matches.map((s) => ({ code: s.code, text: `${s.code} · ${s.name}`, location: s.location })),
+  ];
 
   useEffect(() => {
     listRef.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: 'nearest' });
@@ -72,7 +75,7 @@ export function StoreSelect({ value, onChange, allLabel }: { value: string; onCh
           aria-activedescendant={open && options[active] ? `${id}-${active}` : undefined}
           autoComplete="off"
           spellCheck={false}
-          placeholder="Type a store code or name…"
+          placeholder="Code, name or location…"
           value={open ? query : label}
           onFocus={(e) => { start(); e.currentTarget.select(); }}
           onClick={() => !open && start()}
@@ -101,8 +104,11 @@ export function StoreSelect({ value, onChange, allLabel }: { value: string; onCh
                 onMouseMove={() => setActive(i)}
                 className={cn('flex cursor-pointer items-center justify-between gap-3 px-3 py-2', i === active && 'bg-slate-100 dark:bg-white/10', o.code === value && 'font-semibold text-ink')}
               >
-                {o.text}
-                {o.code === value && <Check size={14} aria-hidden />}
+                <span className="min-w-0">
+                  <span className="block truncate">{o.text}</span>
+                  {o.location && <span className="flex items-center gap-1 truncate text-xs font-normal text-slate-500"><MapPin size={11} aria-hidden className="shrink-0" />{o.location}</span>}
+                </span>
+                {o.code === value && <Check size={14} aria-hidden className="shrink-0" />}
               </li>
             ))}
           </ul>

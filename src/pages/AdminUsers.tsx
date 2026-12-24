@@ -200,7 +200,7 @@ function StorePicker({ stores, value, onChange }: { stores: Store[]; value: stri
   const [search, setSearch] = useState('');
   const box = useRef<HTMLDivElement>(null);
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = stores.filter((x) => words.every((w) => `${x.code} ${x.name}`.toLowerCase().includes(w)));
+  const shown = stores.filter((x) => words.every((w) => `${x.code} ${x.name} ${x.location ?? ''}`.toLowerCase().includes(w)));
   const byCode = new Map(stores.map((x) => [x.code, x]));
   const toggle = (code: string) => onChange(value.includes(code) ? value.filter((x) => x !== code) : [...value, code]);
 
@@ -266,7 +266,7 @@ function StorePicker({ stores, value, onChange }: { stores: Store[]; value: stri
                     if (e.key === 'Enter') { e.preventDefault(); if (shown.length === 1) toggle(shown[0].code); }
                     if (e.key === 'Escape') { e.preventDefault(); if (search) setSearch(''); else setOpen(false); }
                   }}
-                  placeholder="Search store code or name…"
+                  placeholder="Search store code, name or location…"
                   aria-label="Search stores"
                   className="h-9 pl-8 [&::-webkit-search-cancel-button]:hidden"
                 />
@@ -284,7 +284,10 @@ function StorePicker({ stores, value, onChange }: { stores: Store[]; value: stri
                 <li key={x.code} role="option" aria-selected={value.includes(x.code)}>
                   <label className={cn('flex cursor-pointer items-center gap-2.5 px-3 py-2 hover:bg-slate-100 dark:hover:bg-white/10', !x.isActive && 'text-slate-400')}>
                     <input type="checkbox" checked={value.includes(x.code)} onChange={() => toggle(x.code)} />
-                    <span><span className="font-medium">{x.code}</span> · {x.name}{!x.isActive && ' (turned off)'}</span>
+                    <span className="min-w-0">
+                      <span className="block"><span className="font-medium">{x.code}</span> · {x.name}{!x.isActive && ' (turned off)'}</span>
+                      {x.location && <span className="block truncate text-xs text-slate-500">{x.location}</span>}
+                    </span>
                   </label>
                 </li>
               ))}

@@ -155,7 +155,7 @@ export function BillingFilterBar({ loading, children }: { loading: boolean; chil
   );
 }
 
-export function PageHeader({ title, note, children }: { title: string; note: string; children?: ReactNode }) {
+export function PageHeader({ title, note, children }: { title: string; note?: string; children?: ReactNode }) {
   const [f] = useBillingFilters();
   const store = useStoreLabel(f.store);
   const location = useStores().data?.find((s) => s.code === f.store)?.location;
@@ -166,7 +166,7 @@ export function PageHeader({ title, note, children }: { title: string; note: str
         <p className="text-xs font-semibold uppercase tracking-wider text-gold-ink">Sales reports · {store ?? (isAdmin ? 'all stores' : 'all my stores')}</p>
         {f.store && location && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} aria-hidden />{location}</p>}
         <h1 className="text-xl font-semibold">{title}</h1>
-        <p className="text-sm text-slate-500">{note}</p>
+        {note && <p className="text-sm text-slate-500">{note}</p>}
       </div>
       {children}
     </div>

@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 const Brand = ({ size }: { size: 'lg' | 'sm' }) => (
   <span className="flex items-center gap-3 font-semibold text-white">
     <img src="/logo.svg" alt="" className={size === 'lg' ? 'h-11 w-11 rounded-xl shadow-lg shadow-black/25' : 'h-10 w-10 rounded-lg'} />
-    <span className={cn('leading-tight', 'text-base')}>Franchisee<br />Reports</span>
+    <span className={cn('leading-tight', 'text-base')}>Sales<br />Reports</span>
   </span>
 );
 
@@ -102,8 +102,8 @@ export function Layout({ user }: { user: SessionUser }) {
 
         <nav className="mt-8 flex flex-1 flex-col gap-1">
           <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-white/45">Reports</p>
-          <NavLink to="/" end className={link}><CalendarDays size={18} /> Daily summary</NavLink>
-          <NavLink to="/sales-types" className={link}><Tags size={18} /> Sales types</NavLink>
+          <NavLink to="/" end className={link}><CalendarDays size={18} /> Daily Sale Summary</NavLink>
+          <NavLink to="/sales-types" className={link}><Tags size={18} /> Sales Types</NavLink>
           <NavLink to="/transactions" className={link}><ReceiptText size={18} /> Transactions</NavLink>
           <NavLink to="/items" className={link}><Package size={18} /> Items</NavLink>
           {user.role === 'admin' && (

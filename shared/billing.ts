@@ -135,6 +135,9 @@ const totalLine = (label: string, lines: VatLine[]): VatLine => {
   return { label, payments: lines.reduce((s, l) => s + l.payments, 0), incl, ...(withDiscount && { discount }), vat, excl };
 };
 
+/** Gross sale = what was paid incl. VAT + the discount given. Gross − discount − VAT = net sales (excl. VAT). */
+export const grossOf = (l: VatLine) => round2(l.incl + (l.discount ?? 0));
+
 export interface TenderSummary {
   /** One line per tender type, in the order of the Company and Individual lists, then any others by name */
   lines: VatLine[];

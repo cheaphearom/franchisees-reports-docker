@@ -1,5 +1,5 @@
 // "Export to Excel" on the billing pages, laid out like the sample sheets.
-import { collectionOf, salesTypeOf, salesTypeSummary, tenderSummary, type ItemRow, type TenderTotal, type TransactionRow, type VatLine } from './billing.js';
+import { collectionOf, grossOf, salesTypeOf, salesTypeSummary, tenderSummary, type ItemRow, type TenderTotal, type TransactionRow, type VatLine } from './billing.js';
 import type { Cell, Sheet, Style } from './xlsx.js';
 
 export interface BillingExportInfo {
@@ -33,21 +33,21 @@ function vatRow(l: VatLine, total = false): Cell[] {
 
 const VAT_HEAD = ['Payments', 'Net amount incl. VAT', 'VAT 10%', 'Net amount excl. VAT'];
 
-/** Sheet 1: sales by tender type, with the discount on each, and the grand total. */
+/** Sheet 1: bills, gross sale, discount, VAT and net sales per tender type, the grand total, then top-ups. */
 export function tenderWorkbook(rows: TenderTotal[], i: BillingExportInfo): Sheet[] {
   const s = tenderSummary(rows);
   const out: Cell[][] = [
-    ...header('Sales by tender type', i, 'VAT = amount ÷ 11. Brown Point has no VAT. Top-ups are not sales and are left out. Discount: each receipt\'s discount, shared out over its payments by amount paid.'),
-    head(['Tender type', 'Payments', 'Discount', ...VAT_HEAD.slice(1)], 1),
+    ...header('Daily Sale Summary', i, 'Gross sale − discount − VAT = total net sales. Brown Point has no VAT. Top-ups are not sales.'),
+    head(['Tender type', 'Bill per Day', 'Gross sale', 'Discount', 'VAT 10%', 'Total Net Sales'], 1),
   ];
-  const withDiscount = (l: VatLine, total = false): Cell[] => {
-    const r = vatRow(l, total);
-    return [r[0], r[1], { v: l.discount ?? 0, s: total ? 'moneyTotal' : 'money' }, ...r.slice(2)];
+  const row = (l: VatLine, total = false): Cell[] => {
+    const st = (base: 'text' | 'int' | 'money'): Style => (total ? (`${base}Total` as Style) : base);
+    return [{ v: l.label, s: st('text') }, { v: l.payments, s: st('int') }, { v: grossOf(l), s: st('money') }, { v: l.discount ?? 0, s: st('money') }, { v: l.vat, s: st('money') }, { v: l.excl, s: st('money') }];
   };
-  for (const l of s.lines) out.push(withDiscount(l));
-  out.push(withDiscount(s.grandTotal, true));
-  if (s.topups.payments) out.push([], [{ v: `Top-ups left out: ${s.topups.payments} payments, ${s.topups.amount.toFixed(2)} incl. (no VAT).`, s: 'note' }]);
-  return [{ name: 'Tender types', cols: [34, 11, 14, 22, 14, 22], rows: out }];
+  for (const l of s.lines) out.push(row(l));
+  out.push(row(s.grandTotal, true));
+  out.push([{ v: 'Top-up (not sale)', s: 'text' }, { v: s.topups.payments, s: 'int' }, { v: s.topups.amount, s: 'money' }, { v: null, s: 'money' }, { v: null, s: 'money' }, { v: null, s: 'money' }]);
+  return [{ name: 'Daily Sale Summary', cols: [34, 13, 16, 14, 14, 18], rows: out }];
 }
 
 /** Sheet 2: sales by sales type, then top-ups and the grand total. */

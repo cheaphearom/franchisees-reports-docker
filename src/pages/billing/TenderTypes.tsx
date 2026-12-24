@@ -1,14 +1,13 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { BadgePercent, Receipt, Wallet } from 'lucide-react';
-import { tenderSummary } from '../../../shared/billing';
+import { grossOf, tenderSummary } from '../../../shared/billing';
 import { billingFileName, tenderWorkbook } from '../../../shared/billingWorkbook';
 import { ExportExcelButton, useExcelExport } from '@/components/ExportExcel';
 import { Highlights } from '@/components/Highlights';
-import { Card, CardContent, CardHeader, CardTitle, ErrorNote, Skeleton } from '@/components/ui';
+import { Card, CardContent, CardHeader, CardTitle, ErrorNote, Skeleton, Table, Td, Th } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatInt, formatMoney } from '@/lib/utils';
 import { BillingFilterBar, PageHeader, rangeProblem, useBillingFilters, useStoreLabel } from './shared';
-import { VatTable, type VatRow } from './VatTable';
 
 /** The payment totals behind Sheets 1 and 2 (same query key, so moving between the two pages does not reload). */
 export function useTenderTotals() {
@@ -33,25 +32,23 @@ export function BillingSkeleton() {
   );
 }
 
-/** Sheet 1: sales by tender type, with the discount on each, and the grand total. */
+const money = (n: number | null | undefined) => (n === null || n === undefined ? '–' : formatMoney(n));
+
+/** Sheet 1: sales by tender type: bills, gross sale, discount, VAT and net sales; then top-ups (not sales). */
 export function TenderTypesPage() {
   const { f, q, problem, storeLabel } = useTenderTotals();
   const excel = useExcelExport();
   const s = q.data ? tenderSummary(q.data.data) : null;
 
-  const rows: VatRow[] = s
-    ? [...s.lines.map((line): VatRow => ({ kind: 'line', line })), { kind: 'grand', line: s.grandTotal }]
-    : [];
-
   const exportExcel = () => excel.run(async () => {
     if (!q.data) return;
     const { exportBilling } = await import('@/lib/exportExcel');
-    await exportBilling(billingFileName('daily-sales-summary', f.from, f.to, f.store), tenderWorkbook(q.data.data, { from: f.from, to: f.to, store: storeLabel }));
+    await exportBilling(billingFileName('daily-sale-summary', f.from, f.to, f.store), tenderWorkbook(q.data.data, { from: f.from, to: f.to, store: storeLabel }));
   });
 
   return (
     <div>
-      <PageHeader title="Daily sales summary" note="Sales by tender type, with the discount on each">
+      <PageHeader title="Daily Sale Summary">
         <ExportExcelButton busy={excel.busy} disabled={!q.data} onClick={exportExcel} title="Download this table as an Excel file" />
       </PageHeader>
       <BillingFilterBar loading={q.isFetching} />
@@ -61,22 +58,57 @@ export function TenderTypesPage() {
       {s && (
         <div className={q.isFetching ? 'space-y-5 opacity-50 transition-opacity' : 'space-y-5'}>
           <Highlights items={[
-            { icon: Receipt, label: 'Payments', value: formatInt(s.grandTotal.payments), note: `${formatInt(s.lines.length)} tender types` },
-            { icon: BadgePercent, label: 'Discount', value: formatMoney(s.grandTotal.discount ?? 0), note: 'given on the receipts' },
-            { icon: Wallet, label: 'Grand total incl. VAT', value: formatMoney(s.grandTotal.incl), note: `VAT ${formatMoney(s.grandTotal.vat ?? 0)} · excl. ${formatMoney(s.grandTotal.excl ?? 0)}` },
+            { icon: Receipt, label: 'Total Sales', value: formatMoney(grossOf(s.grandTotal)), note: `${formatInt(s.grandTotal.payments)} bills` },
+            { icon: BadgePercent, label: 'Sales Discount', value: formatMoney(s.grandTotal.discount ?? 0), note: 'given on the bills' },
+            { icon: Wallet, label: 'Total Net Sales', value: formatMoney(s.grandTotal.excl ?? 0), note: 'after discount and VAT' },
           ]} />
           <Card>
             <CardHeader>
               <CardTitle>Sales by tender type</CardTitle>
-              <p className="text-sm text-slate-500">VAT is the amount ÷ 11. Brown Point has no VAT. Top-ups are not sales and are left out. A receipt paid with two tenders has its discount shared between them by amount paid.</p>
             </CardHeader>
             <CardContent className="px-0 pb-2">
-              <VatTable first="Tender type" rows={rows} showDiscount />
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>Tender type</Th>
+                    <Th className="text-right">Bill per Day</Th>
+                    <Th className="text-right">Gross sale</Th>
+                    <Th className="text-right">Discount</Th>
+                    <Th className="text-right">VAT 10%</Th>
+                    <Th className="text-right">Total Net Sales</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.lines.map((l) => (
+                    <tr key={l.label}>
+                      <Td className="pl-6">{l.label}</Td>
+                      <Td className="text-right tabular-nums">{formatInt(l.payments)}</Td>
+                      <Td className="text-right tabular-nums">{formatMoney(grossOf(l))}</Td>
+                      <Td className="text-right tabular-nums text-rose-700 dark:text-rose-300">{l.discount ? formatMoney(l.discount) : '–'}</Td>
+                      <Td className="text-right tabular-nums">{money(l.vat)}</Td>
+                      <Td className="text-right tabular-nums">{money(l.excl)}</Td>
+                    </tr>
+                  ))}
+                  <tr className="bg-ink/10 font-bold">
+                    <Td>GRAND TOTAL</Td>
+                    <Td className="text-right tabular-nums">{formatInt(s.grandTotal.payments)}</Td>
+                    <Td className="text-right tabular-nums">{formatMoney(grossOf(s.grandTotal))}</Td>
+                    <Td className="text-right tabular-nums text-rose-700 dark:text-rose-300">{formatMoney(s.grandTotal.discount ?? 0)}</Td>
+                    <Td className="text-right tabular-nums">{money(s.grandTotal.vat)}</Td>
+                    <Td className="text-right tabular-nums">{money(s.grandTotal.excl)}</Td>
+                  </tr>
+                  <tr className="text-slate-500">
+                    <Td>Top-up (not sale)</Td>
+                    <Td className="text-right tabular-nums">{formatInt(s.topups.payments)}</Td>
+                    <Td className="text-right tabular-nums">{formatMoney(s.topups.amount)}</Td>
+                    <Td className="text-right">–</Td>
+                    <Td className="text-right">–</Td>
+                    <Td className="text-right">–</Td>
+                  </tr>
+                </tbody>
+              </Table>
             </CardContent>
           </Card>
-          {s.topups.payments > 0 && (
-            <p className="flex items-center gap-2 text-sm text-slate-500"><Receipt size={15} /> Top-ups left out: {formatInt(s.topups.payments)} payments, {formatMoney(s.topups.amount)}. They are on the Sales types page.</p>
-          )}
         </div>
       )}
     </div>

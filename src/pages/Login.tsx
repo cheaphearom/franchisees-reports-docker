@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Eye, EyeOff, Lock, Mail, ReceiptText, ShieldCheck } from 'lucide-react';
+import { CalendarDays, Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Button, ErrorNote, Input, Label } from '@/components/ui';
@@ -27,8 +27,7 @@ function LogoHero({ size }: { size: number }) {
 }
 
 const FEATURES = [
-  { icon: CalendarDays, text: 'Daily sales by tender type, with VAT' },
-  { icon: ReceiptText, text: 'Sales types, receipts and items' },
+  { icon: CalendarDays, text: 'Daily sales by tender type' },
   { icon: ShieldCheck, text: 'View only, straight from the sales database' },
 ];
 
@@ -65,7 +64,7 @@ export function LoginPage() {
         <div className="hidden lg:block"><LogoHero size={176} /></div>
         <div className="lg:hidden"><LogoHero size={112} /></div>
         <div className="rise-in relative mt-2 text-center lg:mt-6">
-          <h1 className="text-3xl font-semibold tracking-tight lg:text-4xl">Franchisee Reports</h1>
+          <h1 className="text-3xl font-semibold tracking-tight lg:text-4xl">Sales Reports</h1>
           <p className="mt-2 text-white/75">Sales of every store, every day.</p>
         </div>
         <ul className="rise-in relative mt-8 hidden space-y-3 lg:block" style={{ animationDelay: '.15s' }}>

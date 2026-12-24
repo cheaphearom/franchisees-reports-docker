@@ -8,16 +8,15 @@ export type VatRow =
   | { kind: 'line' | 'total' | 'grand' | 'muted'; line: VatLine; share?: number }
   | { kind: 'group'; label: string };
 
-/** The table on Sheets 1 and 2: payments, (discount,) amount incl. VAT, VAT 10% and amount excl. VAT. */
-export function VatTable({ first, rows, showShare, showDiscount }: { first: string; rows: VatRow[]; showShare?: boolean; showDiscount?: boolean }) {
-  const cols = 5 + (showShare ? 1 : 0) + (showDiscount ? 1 : 0);
+/** The table on Sheets 1 and 2: payments, amount incl. VAT, VAT 10% and amount excl. VAT. */
+export function VatTable({ first, rows, showShare }: { first: string; rows: VatRow[]; showShare?: boolean }) {
+  const cols = showShare ? 6 : 5;
   return (
     <Table>
       <thead>
         <tr>
           <Th>{first}</Th>
           <Th className="text-right">Payments</Th>
-          {showDiscount && <Th className="text-right" title="Each receipt's discount, shared out over its payments by amount paid">Discount</Th>}
           <Th className="text-right">Net amount incl. VAT</Th>
           <Th className="text-right">VAT 10%</Th>
           <Th className="text-right">Net amount excl. VAT</Th>
@@ -35,7 +34,6 @@ export function VatTable({ first, rows, showShare, showDiscount }: { first: stri
             <tr key={k} className={cn(r.kind === 'total' && 'bg-ink/5 font-semibold', r.kind === 'grand' && 'bg-ink/10 font-bold', r.kind === 'muted' && 'text-slate-500')}>
               <Td className={cn(!strong && r.kind !== 'muted' && 'pl-6')}>{l.label}</Td>
               <Td className="text-right tabular-nums">{formatInt(l.payments)}</Td>
-              {showDiscount && <Td className="text-right tabular-nums text-rose-700 dark:text-rose-300">{l.discount ? formatMoney(l.discount) : '–'}</Td>}
               <Td className="text-right tabular-nums">{formatMoney(l.incl)}</Td>
               <Td className="text-right tabular-nums">{money(l.vat)}</Td>
               <Td className="text-right tabular-nums">{money(l.excl)}</Td>

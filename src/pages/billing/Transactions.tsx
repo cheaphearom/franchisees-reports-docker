@@ -25,7 +25,6 @@ export function TransactionsPage() {
     <RowsPage
       kind="transactions"
       title="Transactions by receipt"
-      note="Every payment, with the sales type from the receipt"
       what="Payments"
       searchPlaceholder="Receipt or transaction no."
       fetch={api.billing.transactions}

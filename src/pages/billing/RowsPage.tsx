@@ -19,7 +19,7 @@ export interface Column<T> { label: string; right?: boolean; cell: (r: T) => Rea
 export function RowsPage<T>(p: {
   kind: 'transactions' | 'items';
   title: string;
-  note: string;
+  note?: string;
   what: string;
   searchPlaceholder: string;
   fetch: (q: BillingParams) => Promise<Page<T>>;

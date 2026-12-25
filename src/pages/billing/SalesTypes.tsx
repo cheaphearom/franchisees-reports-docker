@@ -32,7 +32,7 @@ export function SalesTypesPage() {
 
   return (
     <div>
-      <PageHeader title="Sales by sales type" note="Brown App, Delivery partner, Dine-in, Take-away, and top-ups">
+      <PageHeader title="Sales by sales type">
         <ExportExcelButton busy={excel.busy} disabled={!q.data} onClick={exportExcel} title="Download this table as an Excel file" />
       </PageHeader>
       <BillingFilterBar loading={q.isFetching} />

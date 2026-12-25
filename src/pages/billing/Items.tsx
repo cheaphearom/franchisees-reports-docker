@@ -26,7 +26,6 @@ export function ItemsPage() {
     <RowsPage
       kind="items"
       title="Items sold"
-      note="Every item on every receipt, with discounts"
       what="Items"
       searchPlaceholder="Receipt or item no."
       fetch={api.billing.items}

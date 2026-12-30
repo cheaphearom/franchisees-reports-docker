@@ -25,7 +25,8 @@ function mondayOf(d: string) {
   const dow = new Date(`${d}T00:00:00Z`).getUTCDay();
   return addDays(d, dow === 0 ? -6 : 1 - dow);
 }
-const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000) + 1;
+/** How many days a range covers, both ends included, whichever end comes first. */
+const daysBetween = (a: string, b: string) => Math.abs(Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000)) + 1;
 
 /** "10 Dec 2026", "1 – 7 Dec 2026" or "28 Nov – 4 Dec 2026". */
 export function rangeLabel(from: string, to: string) {
@@ -97,7 +98,7 @@ export function DatePicker({
 
   // While picking a range, only days within maxDays of the first click can be the last day.
   const picking = mode === 'range' && start !== null && end === null;
-  const blocked = (d: string) => d > max || (picking && Math.abs(daysBetween(start!, d)) > maxDays);
+  const blocked = (d: string) => d > max || (picking && daysBetween(start!, d) > maxDays);
 
   // What is lit up: the range so far (with the pointed day as the end), the pointed week, or the current value.
   let lo = from, hi = to;
@@ -119,7 +120,7 @@ export function DatePicker({
     setStart(a); setEnd(b);
   };
   const apply = () => {
-    if (start && end) onChange(start, end);
+    if (start && end && daysBetween(start, end) <= maxDays) onChange(start, end);
     setOpen(false);
   };
 
@@ -237,11 +238,11 @@ export function DatePicker({
             <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-white/10">
               <span className="text-sm text-slate-600 dark:text-slate-300">
                 <b className="font-semibold text-ink dark:text-slate-100">{rangeLabel(lo, hi)}</b>
-                <span className="text-slate-500"> · {count} {count === 1 ? 'day' : 'days'} (up to {maxDays})</span>
+                <span className={count > maxDays ? 'font-medium text-red-600 dark:text-red-400' : 'text-slate-500'}> · {count} {count === 1 ? 'day' : 'days'} (up to {maxDays})</span>
               </span>
               <span className="flex gap-2">
                 <Button type="button" variant="outline" className="h-8 px-3" onClick={() => setOpen(false)}>Cancel</Button>
-                <Button type="button" className="h-8 px-3" disabled={!start || !end} onClick={apply}>Apply</Button>
+                <Button type="button" className="h-8 px-3" disabled={!start || !end || count > maxDays} onClick={apply}>Apply</Button>
               </span>
             </div>
           )}

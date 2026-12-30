@@ -2,7 +2,8 @@
 // the page header, the debounced search and the pager.
 import { ChevronLeft, ChevronRight, MapPin, Search, X } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { DateInput, FilterBar, StoreSelect, useStores } from '@/components/Filters';
+import { DatePicker } from '@/components/DatePicker';
+import { FilterBar, StoreSelect, useStores } from '@/components/Filters';
 import { useSession } from '@/lib/auth';
 import { Button, Input, Label, LoadingBadge } from '@/components/ui';
 import { addDays, todayStr } from '@/lib/utils';
@@ -87,9 +88,6 @@ export function BillingFilterBar({ loading, children }: { loading: boolean; chil
   const isAdmin = useSession().data?.role === 'admin';
   const today = todayStr();
   const pick = (mode: RangeMode, day: string) => set({ mode, ...rangeOf(mode, day) });
-  // From – To: keep From on or before To; the pages say so when the range is longer than BILLING_MAX_DAYS.
-  const setFrom = (from: string) => set({ mode: 'range', from, to: f.to < from ? from : f.to });
-  const setTo = (to: string) => set({ mode: 'range', to, from: f.from > to ? to : f.from });
   const lastWeek = addDays(mondayOf(today), -7);
   const lastMonth = addDays(`${today.slice(0, 7)}-01`, -1);
   const presets: { label: string; mode: RangeMode; day: string }[] = [
@@ -132,15 +130,20 @@ export function BillingFilterBar({ loading, children }: { loading: boolean; chil
           ))}
         </div>
       </div>
-      {f.mode === 'day' && <DateInput label="Day" value={f.from} onChange={(day) => pick('day', day)} max={today} />}
+      {f.mode === 'day' && <DatePicker label="Day" mode="day" from={f.from} to={f.to} max={today} onChange={(day) => pick('day', day)} />}
       {f.mode === 'week' && (
-        <DateInput label="Week of (Mon – Sun)" value={f.from} onChange={(day) => pick('week', day)} max={today} />
+        <DatePicker label="Week (Mon – Sun)" mode="week" from={f.from} to={f.to} max={today} onChange={(monday) => pick('week', monday)} />
       )}
       {f.mode === 'range' && (
-        <>
-          <DateInput label="From" value={f.from} onChange={setFrom} max={today} />
-          <DateInput label="To" value={f.to} onChange={setTo} max={today} />
-        </>
+        <DatePicker
+          label="From – To"
+          mode="range"
+          from={f.from}
+          to={f.to}
+          max={today}
+          maxDays={BILLING_MAX_DAYS}
+          onChange={(from, to) => set({ mode: 'range', from, to })}
+        />
       )}
       {f.mode === 'month' && (
         <div className="space-y-1.5">

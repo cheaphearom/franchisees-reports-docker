@@ -119,9 +119,10 @@ export function StoreSelect({ value, onChange, allLabel }: { value: string; onCh
 }
 
 export function DateInput({ label, value, onChange, max }: { label: string; value: string; onChange: (v: string) => void; max?: string }) {
+  const id = useId();
   return (
-    <Field label={label}>
-      <Input type="date" value={value} max={max} onChange={(e) => e.target.value && onChange(e.target.value)} />
+    <Field label={label} htmlFor={id}>
+      <Input id={id} type="date" value={value} max={max} onChange={(e) => e.target.value && onChange(e.target.value)} />
     </Field>
   );
 }

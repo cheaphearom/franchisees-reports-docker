@@ -9,8 +9,8 @@ import { addDays, todayStr } from '@/lib/utils';
 
 export const BILLING_MAX_DAYS = 35;
 
-/** day: one day; week: Monday to Sunday; month: the 1st to the last day. */
-export type RangeMode = 'day' | 'week' | 'month';
+/** day: one day; week: Monday to Sunday; month: the 1st to the last day; range: any From – To (up to BILLING_MAX_DAYS). */
+export type RangeMode = 'day' | 'week' | 'month' | 'range';
 
 /** store: one store code, or '' for all the stores the user may see. The API takes from and to. */
 export interface BillingFilters { mode: RangeMode; from: string; to: string; store: string }
@@ -50,6 +50,7 @@ let filters: BillingFilters = (() => {
   try {
     const saved = JSON.parse(sessionStorage.getItem('billing-filters') ?? 'null') as Partial<BillingFilters> | null;
     if (saved?.to) {
+      if (saved.mode === 'range' && saved.from) return { mode: 'range', from: saved.from, to: saved.to, store: saved.store ?? '' };
       const mode: RangeMode = saved.mode === 'week' || saved.mode === 'month' ? saved.mode : 'day';
       return { mode, ...rangeOf(mode, mode === 'day' ? saved.to : (saved.from ?? saved.to)), store: saved.store ?? '' };
     }
@@ -86,6 +87,9 @@ export function BillingFilterBar({ loading, children }: { loading: boolean; chil
   const isAdmin = useSession().data?.role === 'admin';
   const today = todayStr();
   const pick = (mode: RangeMode, day: string) => set({ mode, ...rangeOf(mode, day) });
+  // From – To: keep From on or before To; the pages say so when the range is longer than BILLING_MAX_DAYS.
+  const setFrom = (from: string) => set({ mode: 'range', from, to: f.to < from ? from : f.to });
+  const setTo = (to: string) => set({ mode: 'range', to, from: f.from > to ? to : f.from });
   const lastWeek = addDays(mondayOf(today), -7);
   const lastMonth = addDays(`${today.slice(0, 7)}-01`, -1);
   const presets: { label: string; mode: RangeMode; day: string }[] = [
@@ -96,7 +100,18 @@ export function BillingFilterBar({ loading, children }: { loading: boolean; chil
     { label: 'This month', mode: 'month', day: today },
     { label: 'Last month', mode: 'month', day: lastMonth },
   ];
-  const modes: { mode: RangeMode; label: string }[] = [{ mode: 'day', label: 'Day' }, { mode: 'week', label: 'Week' }, { mode: 'month', label: 'Month' }];
+  const modes: { mode: RangeMode; label: string }[] = [
+    { mode: 'day', label: 'Day' },
+    { mode: 'week', label: 'Week' },
+    { mode: 'month', label: 'Month' },
+    { mode: 'range', label: 'From – To' },
+  ];
+  const choose = (mode: RangeMode) => {
+    if (mode === f.mode) return;
+    // From – To starts from what is shown now (a week stays that week); the others start from its last day.
+    if (mode === 'range') set({ mode, from: f.from, to: f.to > today ? today : f.to });
+    else pick(mode, f.to > today ? today : f.to);
+  };
   return (
     <>
     <FilterBar>
@@ -109,7 +124,7 @@ export function BillingFilterBar({ loading, children }: { loading: boolean; chil
               type="button"
               role="radio"
               aria-checked={f.mode === m.mode}
-              onClick={() => f.mode !== m.mode && pick(m.mode, f.to > today ? today : f.to)}
+              onClick={() => choose(m.mode)}
               className={'rounded px-3 text-sm font-medium transition-colors ' + (f.mode === m.mode ? 'bg-ink text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10')}
             >
               {m.label}
@@ -120,6 +135,12 @@ export function BillingFilterBar({ loading, children }: { loading: boolean; chil
       {f.mode === 'day' && <DateInput label="Day" value={f.from} onChange={(day) => pick('day', day)} max={today} />}
       {f.mode === 'week' && (
         <DateInput label="Week of (Mon – Sun)" value={f.from} onChange={(day) => pick('week', day)} max={today} />
+      )}
+      {f.mode === 'range' && (
+        <>
+          <DateInput label="From" value={f.from} onChange={setFrom} max={today} />
+          <DateInput label="To" value={f.to} onChange={setTo} max={today} />
+        </>
       )}
       {f.mode === 'month' && (
         <div className="space-y-1.5">
@@ -149,7 +170,13 @@ export function BillingFilterBar({ loading, children }: { loading: boolean; chil
       {children}
       <LoadingBadge show={loading} label="Loading from the office database…" />
     </FilterBar>
-    {f.mode !== 'day' && <p className="-mt-2 mb-3 text-sm text-slate-500">Showing <b className="font-semibold text-ink dark:text-slate-200">{rangeText(f.mode, f.from, f.to)}</b>{f.to > today ? ' (so far)' : ''}</p>}
+    {f.mode !== 'day' && (
+      <p className="-mt-2 mb-3 text-sm text-slate-500">
+        Showing <b className="font-semibold text-ink dark:text-slate-200">{rangeText(f.mode, f.from, f.to)}</b>
+        {f.to > today ? ' (so far)' : ''}
+        {f.mode === 'range' && ` · ${daysIn(f.from, f.to)} ${daysIn(f.from, f.to) === 1 ? 'day' : 'days'}, up to ${BILLING_MAX_DAYS}`}
+      </p>
+    )}
     <NoStoresNote />
     </>
   );
@@ -214,11 +241,16 @@ export function Pager({ page, pageSize, count, hasMore, onPage, what }: { page: 
   );
 }
 
+/** How many days From – To covers, both included. */
+export function daysIn(from: string, to: string) {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+}
+
 /** The range check the server makes, so the page can say it before asking. */
 export function rangeProblem(from: string, to: string) {
   if (from > to) return '"From" must not be after "To".';
-  const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
-  if (days > BILLING_MAX_DAYS) return `Pick at most ${BILLING_MAX_DAYS} days.`;
+  const days = daysIn(from, to);
+  if (days > BILLING_MAX_DAYS) return `Pick at most ${BILLING_MAX_DAYS} days (this range has ${days}).`;
   return null;
 }
 

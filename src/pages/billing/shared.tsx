@@ -7,7 +7,7 @@ import { useSession } from '@/lib/auth';
 import { Button, Input, Label, LoadingBadge } from '@/components/ui';
 import { addDays, todayStr } from '@/lib/utils';
 
-export const BILLING_MAX_DAYS = 35;
+export const BILLING_MAX_DAYS = 45;
 
 /** day: one day; week: Monday to Sunday; month: the 1st to the last day; range: any From – To (up to BILLING_MAX_DAYS). */
 export type RangeMode = 'day' | 'week' | 'month' | 'range';

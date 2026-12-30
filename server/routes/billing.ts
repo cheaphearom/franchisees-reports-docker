@@ -8,7 +8,7 @@ import { storesFor } from '../stores.js';
 import { parse } from './validate.js';
 
 /** The longest date range a report can ask for. */
-export const BILLING_MAX_DAYS = 35;
+export const BILLING_MAX_DAYS = 45;
 
 const Query = z.object({
   from: z.string().regex(DATE_RE, 'use YYYY-MM-DD').optional(),

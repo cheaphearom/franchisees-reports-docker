@@ -53,3 +53,7 @@ body { @apply bg-page text-slate-900 antialiased; }
 @media (prefers-reduced-motion: reduce) {
   .logo-float, .ring-spin, .ring-spin-rev, .glow-pulse, .rise-in, .fade-in, .pop-in { animation: none; }
 }
+
+/* Scrolls with the wheel, touch or keys, but shows no scroll bar. */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

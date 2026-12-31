@@ -85,7 +85,7 @@ export function Layout({ user }: { user: SessionUser }) {
 
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-60 flex-col overflow-y-auto bg-gradient-to-b from-[#14245a] to-[#0a1230] px-3 py-5 dark:from-[#0e1a42] dark:to-[#060b1c] dark:shadow-[1px_0_0_rgba(255,255,255,.06)] transition-transform duration-200',
+          'fixed inset-y-0 left-0 z-50 no-scrollbar flex w-60 flex-col overflow-y-auto bg-gradient-to-b from-[#14245a] to-[#0a1230] px-3 py-5 dark:from-[#0e1a42] dark:to-[#060b1c] dark:shadow-[1px_0_0_rgba(255,255,255,.06)] transition-transform duration-200',
           open ? 'translate-x-0' : '-translate-x-full',
           hidden ? 'lg:-translate-x-full' : 'lg:translate-x-0',
         )}

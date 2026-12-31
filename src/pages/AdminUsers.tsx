@@ -281,7 +281,7 @@ function StorePicker({ stores, value, onChange }: { stores: Store[]; value: stri
                 {words.length ? 'Clear shown' : 'Clear all'}
               </Button>
             </div>
-            <ul role="listbox" aria-multiselectable="true" className="max-h-64 overflow-y-auto py-1 text-sm">
+            <ul role="listbox" aria-multiselectable="true" className="no-scrollbar max-h-64 overflow-y-auto py-1 text-sm">
               {shown.length === 0 && <li className="px-3 py-3 text-center text-slate-500">No stores match “{search.trim()}”.</li>}
               {shown.map((x) => (
                 <li key={x.code} role="option" aria-selected={value.includes(x.code)}>

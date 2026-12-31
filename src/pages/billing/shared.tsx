@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight, MapPin, Search, X } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { DatePicker } from '@/components/DatePicker';
+import { MonthPicker } from '@/components/MonthPicker';
 import { FilterBar, StoreSelect, useStores } from '@/components/Filters';
 import { useSession } from '@/lib/auth';
 import { Button, Input, Label, LoadingBadge } from '@/components/ui';
@@ -146,17 +147,13 @@ export function BillingFilterBar({ loading, children }: { loading: boolean; chil
         />
       )}
       {f.mode === 'month' && (
-        <div className="space-y-1.5">
-          <label htmlFor="billing-month" className="block text-sm font-medium">Month</label>
-          <select
-            id="billing-month"
-            value={f.from.slice(0, 7)}
-            onChange={(e) => pick('month', `${e.target.value}-01`)}
-            className="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm dark:border-white/15 dark:bg-transparent"
-          >
-            {recentMonths(today).map((m) => <option key={m} value={m}>{MONTHS[Number(m.slice(5, 7)) - 1]} {m.slice(0, 4)}</option>)}
-          </select>
-        </div>
+        <MonthPicker
+          label="Month"
+          value={f.from.slice(0, 7)}
+          min={recentMonths(today).at(-1)!}
+          max={today.slice(0, 7)}
+          onChange={(month) => pick('month', `${month}-01`)}
+        />
       )}
       <StoreSelect value={f.store} onChange={(store) => set({ store })} allLabel={isAdmin ? 'All stores' : 'All my stores'} />
       <div className="flex flex-wrap gap-1">

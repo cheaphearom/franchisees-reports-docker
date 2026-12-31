@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectionOf, salesTypeOf, salesTypeSummary, tenderSummary, type TenderTotal } from '../shared/billing.js';
+import { collectionOf, grossOf, salesTypeOf, salesTypeSummary, tenderSummary, type TenderTotal } from '../shared/billing.js';
 import { billingFileName, itemsWorkbook, salesTypeWorkbook, tenderWorkbook, transactionsWorkbook } from '../shared/billingWorkbook.js';
 import { buildXlsx } from '../shared/xlsx.js';
 
@@ -26,17 +26,21 @@ describe('billing rules', () => {
     expect(salesTypeOf('NEG ADJ')).toBe('NEG ADJ');
   });
 
-  it('Sheet 1: one list of tenders with discount, VAT ÷ 11, Brown Point has none, top-ups left out', () => {
+  it('Sheet 1: one list of tenders with discount, VAT ÷ 11, Brown Point all discount and no VAT, top-ups left out', () => {
     const s = tenderSummary(rows);
     // Company tenders first, then Individual, then unknown ones by name.
     expect(s.lines.map((l) => [l.label, l.payments, l.discount, l.incl, l.vat, l.excl])).toEqual([
       ['Cash KHR', 1, 4.5, 110, 10, 100],
-      ['Brown Point', 1, 0, 22, null, null],
+      ['Brown Point', 1, 22, 22, null, null],
       ['Cash USD', 2, 0, 55, 5, 50],
       ['Grab', 1, 1.25, 33, 3, 30],
       ['Mystery Pay', 1, 0, 11, 1, 10],
     ]);
-    expect(s.grandTotal).toMatchObject({ payments: 6, discount: 5.75, incl: 231, vat: 19, excl: 190 });
+    expect(s.grandTotal).toMatchObject({ payments: 6, discount: 27.75, incl: 231, vat: 19, excl: 190 });
+    // Brown Point: gross sale = discount, so it adds nothing to net sales; totals still add up.
+    expect(grossOf(s.lines[1])).toBe(22);
+    expect(grossOf(s.grandTotal)).toBe(236.75);
+    expect(grossOf(s.grandTotal) - (s.grandTotal.discount ?? 0) - (s.grandTotal.vat ?? 0)).toBeCloseTo(s.grandTotal.excl ?? 0, 2);
     expect(s.topups).toEqual({ payments: 1, amount: 50 });
   });
 

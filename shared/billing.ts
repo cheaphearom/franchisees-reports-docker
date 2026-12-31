@@ -72,6 +72,8 @@ export const BILLING_RULES = {
   vatDivisor: 11,
   /** Paid with points: no VAT on Sheet 1 (but counted in the incl. VAT totals) */
   noVatTenders: ['Brown Point'],
+  /** Paid with loyalty points: on Sheet 1 the whole gross sale of these counts as discount. */
+  pointsTenders: ['Brown Point'],
   /** Who collects the money for each tender type */
   company: ['Cash KHR', 'CND Brown App', 'ABA Brown App', 'Brown Balance', 'Brown Point', 'Voucher', 'KHR Tender Remove/Float'],
   individual: [
@@ -108,14 +110,17 @@ export function isTopup(row: { txnType: string | null; salesType: string | null 
 }
 
 export const hasVat = (tender: string) => !BILLING_RULES.noVatTenders.some((x) => norm(x) === norm(tender));
+export const isPoints = (tender: string) => BILLING_RULES.pointsTenders.some((x) => norm(x) === norm(tender));
 export const vatOf = (incl: number) => round2(incl / BILLING_RULES.vatDivisor);
 
 export interface VatLine {
   label: string;
   payments: number;
   incl: number;
-  /** Discount on the receipts behind this line (Sheet 1 only) */
+  /** Discount on the receipts behind this line (Sheet 1 only); for points tenders, the whole gross sale */
   discount?: number;
+  /** Gross sale, when it is not incl + discount (points tenders, and totals that hold one) */
+  gross?: number;
   /** null: no VAT on this line (e.g. Brown Point, top-ups) */
   vat: number | null;
   excl: number | null;
@@ -132,11 +137,19 @@ const totalLine = (label: string, lines: VatLine[]): VatLine => {
   const excl = round2(lines.reduce((s, l) => s + (l.excl ?? 0), 0));
   const withDiscount = lines.some((l) => l.discount !== undefined);
   const discount = round2(lines.reduce((s, l) => s + (l.discount ?? 0), 0));
-  return { label, payments: lines.reduce((s, l) => s + l.payments, 0), incl, ...(withDiscount && { discount }), vat, excl };
+  const withGross = lines.some((l) => l.gross !== undefined);
+  const gross = round2(lines.reduce((s, l) => s + grossOf(l), 0));
+  return { label, payments: lines.reduce((s, l) => s + l.payments, 0), incl, ...(withDiscount && { discount }), ...(withGross && { gross }), vat, excl };
 };
 
 /** Gross sale = what was paid incl. VAT + the discount given. Gross − discount − VAT = net sales (excl. VAT). */
-export const grossOf = (l: VatLine) => round2(l.incl + (l.discount ?? 0));
+export const grossOf = (l: VatLine) => l.gross ?? round2(l.incl + (l.discount ?? 0));
+
+/** A points tender (Brown Point): the gross sale is all discount, so it adds nothing to net sales. */
+const asPoints = (l: VatLine): VatLine => {
+  const gross = grossOf(l);
+  return { ...l, gross, discount: gross };
+};
 
 export interface TenderSummary {
   /** One line per tender type, in the order of the Company and Individual lists, then any others by name */
@@ -171,7 +184,7 @@ export function tenderSummary(rows: TenderTotal[]): TenderSummary {
   };
   const lines = [...byTender]
     .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
-    .map(([t, a]) => line(t, a, hasVat(t)));
+    .map(([t, a]) => (isPoints(t) ? asPoints(line(t, a, hasVat(t))) : line(t, a, hasVat(t))));
   return { lines, grandTotal: totalLine('GRAND TOTAL', lines), topups };
 }
 
